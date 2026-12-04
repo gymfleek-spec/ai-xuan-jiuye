@@ -1,6 +1,40 @@
-const owners = new WeakMap();
+const sceneOwners = new WeakMap();
 
-export function attachSceneSequence(video, poster, { onState, onComplete, frameHold = null }) {
+export const TEAROOM_IDLE_ANNOUNCE = '雕花木門半開，窗外落住夜雨；九巷茶室暖燈下，玄同灰狐九爺喺圓茶几前等你。';
+export const TEAROOM_SEAT_ANNOUNCE = '坐到圓木茶几前，枱面放住熱茶同線裝書。玄輕搖黑金星圖摺扇微笑望向你，佩玉墜嘅灰狐九爺伏喺書旁陪坐。';
+
+export const TEAROOM_ENTRY_BEATS = Object.freeze([
+  Object.freeze({
+    id: 'beat1',
+    from: 0,
+    caption: '推開木門，茶室仲亮住燈。',
+    announce: '推開雕花木門走入九巷茶室，左邊木窗外落住夜雨，暖燈盡頭係圓木茶几，玄同灰狐九爺已經坐喺枱前。'
+  }),
+  Object.freeze({
+    id: 'beat2',
+    from: 2.4,
+    caption: '窗外雨未停，入面茶仲暖。',
+    announce: '望向木格窗外雨夜舊樓燈火，視線轉回茶几一角，青花茶杯冒住輕煙，暖黃燈光照住茶室。'
+  }),
+  Object.freeze({
+    id: 'beat3',
+    from: 5.2,
+    caption: '茶斟好啦，請坐。',
+    announce: TEAROOM_SEAT_ANNOUNCE
+  })
+]);
+
+export function beatForTime(beats, seconds) {
+  if (!Array.isArray(beats) || !beats.length) return null;
+  const t = Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
+  let active = beats[0];
+  for (const beat of beats) {
+    if (t >= beat.from) active = beat;
+  }
+  return active;
+}
+
+export function attachSceneSequence(video, poster, { onState, onComplete, onBeat = null, frameHold = null }) {
   if (video?.tagName !== 'VIDEO' || poster?.tagName !== 'IMG' ||
       poster.ownerDocument !== video.ownerDocument ||
       typeof onState !== 'function' || typeof onComplete !== 'function') {
@@ -8,23 +42,58 @@ export function attachSceneSequence(video, poster, { onState, onComplete, frameH
   }
   const document = video.ownerDocument;
   const reduced = document.defaultView.matchMedia('(prefers-reduced-motion: reduce)');
-  owners.get(video)?.destroy();
-  let scene = null, disposed = false, wanted = false, loaded = false, hasFrame = false;
-  let epoch = 0, request = 0, state = '', listeners = null, loadingTimer;
+  sceneOwners.get(video)?.destroy();
+  let scene = null, disposed = false, wanted = false, loaded = false, hasFrame = false, holding = false;
+  let epoch = 0, request = 0, state = '', listeners = null, loadingTimer, lastBeatId = '';
 
-  let cancelFrame = null;
+  const HOLD_FADE_MS = 300;
+  let cancelFrame = null, cancelFade = null;
+  function stopFade() {
+    cancelFade?.(); cancelFade = null;
+  }
   function clearHold() {
+    holding = false;
     cancelFrame?.(); cancelFrame = null;
-    if (frameHold) { frameHold.hidden = true; frameHold.width = frameHold.height = 0; }
+    stopFade();
+    if (frameHold) {
+      frameHold.classList?.remove('is-fading');
+      frameHold.hidden = true;
+      frameHold.width = frameHold.height = 0;
+    }
   }
   function captureFrame() {
     if (!frameHold || reduced.matches || video.hidden || video.readyState < 2 || !video.videoWidth) return false;
+    stopFade();
     try {
+      frameHold.classList?.remove('is-fading');
       frameHold.width = video.videoWidth; frameHold.height = video.videoHeight;
       frameHold.getContext('2d').drawImage(video, 0, 0);
       frameHold.hidden = false;
+      holding = true;
       return true;
     } catch { clearHold(); return false; }
+  }
+  function fadeOutHold() {
+    if (!frameHold || frameHold.hidden) return;
+    if (reduced.matches || !frameHold.classList || typeof frameHold.addEventListener !== 'function') {
+      clearHold();
+      return;
+    }
+    stopFade();
+    const generation = epoch;
+    const done = event => {
+      if (event && event.propertyName && event.propertyName !== 'opacity') return;
+      if (disposed || epoch !== generation) return;
+      clearHold();
+    };
+    const timer = setTimeout(() => done(null), HOLD_FADE_MS + 40);
+    frameHold.addEventListener('transitionend', done);
+    cancelFade = () => {
+      clearTimeout(timer);
+      frameHold.removeEventListener('transitionend', done);
+    };
+    void frameHold.offsetWidth;
+    frameHold.classList.add('is-fading');
   }
   function revealFrame() {
     if (cancelFrame) return;
@@ -33,13 +102,14 @@ export function attachSceneSequence(video, poster, { onState, onComplete, frameH
       cancelFrame = null;
       if (disposed || epoch !== generation || request !== ticket || !wanted || document.hidden || reduced.matches) return;
       if (video.readyState < 2) { revealFrame(); return; }
-      clearHold(); emit('playing');
+      holding = false;
+      fadeOutHold();
+      emit('playing');
     };
     if (video.requestVideoFrameCallback) {
       const id = video.requestVideoFrameCallback(ready);
       cancelFrame = () => video.cancelVideoFrameCallback(id);
     } else {
-      // shortcut: without frame callbacks use two paint turns; verify compositor timing on target Safari.
       const view = document.defaultView;
       let id = view.requestAnimationFrame(() => { id = view.requestAnimationFrame(ready); });
       cancelFrame = () => view.cancelAnimationFrame(id);
@@ -56,11 +126,18 @@ export function attachSceneSequence(video, poster, { onState, onComplete, frameH
     }
     return url.href;
   }
+  function syncBeat(seconds) {
+    if (disposed || !scene || !scene.beats || typeof onBeat !== 'function') return;
+    const beat = beatForTime(scene.beats, seconds);
+    if (!beat || beat.id === lastBeatId) return;
+    lastBeatId = beat.id;
+    onBeat({ id: scene.id, beat });
+  }
   function emit(next) {
     if (disposed || !scene) return;
     next = reduced.matches ? 'reduced' : next;
     if (['reduced', 'skipped', 'error', 'blocked'].includes(next)) clearHold();
-    if (next === 'playing' && frameHold && !frameHold.hidden) {
+    if (next === 'playing' && holding) {
       video.hidden = false;
       revealFrame();
       return;
@@ -70,7 +147,7 @@ export function attachSceneSequence(video, poster, { onState, onComplete, frameH
     if (state === next) return;
     clearTimeout(loadingTimer);
     state = next;
-    if (state === 'loading' && (!scene.loop || frameHold && !frameHold.hidden)) {
+    if (state === 'loading' && (!scene.loop || holding)) {
       const generation = epoch;
       loadingTimer = setTimeout(() => {
         if (disposed || generation !== epoch || !wanted || state !== 'loading') return;
@@ -99,6 +176,7 @@ export function attachSceneSequence(video, poster, { onState, onComplete, frameH
     cancelFrame?.(); cancelFrame = null;
     if (reduced.matches) unload();
     else {
+      if (cancelFade) clearHold();
       ++request;
       wanted = false;
       video.pause();
@@ -132,7 +210,7 @@ export function attachSceneSequence(video, poster, { onState, onComplete, frameH
         if (!currentResource()) return;
         if (!wanted) { video.pause(); return; }
         if (reduced.matches || document.hidden) stop();
-        else emit('playing');
+        else { syncBeat(video.currentTime); emit('playing'); }
       },
       pause() {
         if (!currentResource() || !wanted || !video.paused) return;
@@ -140,8 +218,9 @@ export function attachSceneSequence(video, poster, { onState, onComplete, frameH
         else stop(!current.loop && current.holdAt === null && !document.hidden ? 'blocked' : 'paused');
       },
       timeupdate() {
-        if (!currentResource() || !wanted || current.held || current.holdAt === null || video.paused ||
-            video.currentTime < current.holdAt || document.hidden || reduced.matches) return;
+        if (!currentResource() || !wanted || document.hidden || reduced.matches) return;
+        syncBeat(video.currentTime);
+        if (current.held || current.holdAt === null || video.paused || video.currentTime < current.holdAt) return;
         current.held = true;
         stop('held');
       },
@@ -151,15 +230,17 @@ export function attachSceneSequence(video, poster, { onState, onComplete, frameH
     };
     for (const [name, listener] of Object.entries(listeners)) video.addEventListener(name, listener);
   }
-  function setScene({ id, src = null, poster: image, loop = false, holdAt = null, preserveFrame = false }) {
+  function setScene({ id, src = null, poster: image, loop = false, holdAt = null, preserveFrame = false, beats = null }) {
     if (disposed) return false;
     if (typeof id !== 'string' || !id.trim() || typeof loop !== 'boolean') throw new TypeError('Invalid scene');
     if (holdAt !== null && (!Number.isFinite(holdAt) || holdAt <= 0 || loop || !src)) throw new TypeError('Invalid scene hold');
-    const next = { id, holdAt, held: false, src: src === null ? null : asset(src, 'video'), poster: asset(image, 'image'), loop, completion: null };
+    const next = { id, holdAt, held: false, src: src === null ? null : asset(src, 'video'), poster: asset(image, 'image'), loop, beats, completion: null };
     if (loaded && wanted && scene?.id !== id && scene?.loop && next.loop &&
         scene.src === next.src && scene.poster === next.poster && !video.error) {
       const current = scene;
       scene.id = id;
+      scene.beats = beats;
+      lastBeatId = '';
       const currentState = state;
       state = '';
       emit(currentState);
@@ -169,8 +250,10 @@ export function attachSceneSequence(video, poster, { onState, onComplete, frameH
     unload(held);
     scene = next;
     state = '';
+    lastBeatId = '';
     video.loop = next.loop;
     video.poster = poster.src = next.poster;
+    if (!reduced.matches) syncBeat(0);
     emit('paused');
     return !disposed && scene === next;
   }
@@ -200,10 +283,11 @@ export function attachSceneSequence(video, poster, { onState, onComplete, frameH
       return false;
     }
     if (disposed || scene !== current || generation !== epoch || ticket !== request) {
-      if (!owners.has(video) || (owners.get(video) === controller && !wanted)) video.pause();
+      if (!sceneOwners.has(video) || (sceneOwners.get(video) === controller && !wanted)) video.pause();
       return false;
     }
     if (reduced.matches || document.hidden) { stop(); return false; }
+    syncBeat(video.currentTime);
     emit('playing');
     return !disposed && scene === current && ticket === request && wanted;
   }
@@ -229,10 +313,10 @@ export function attachSceneSequence(video, poster, { onState, onComplete, frameH
       unload();
       reduced.removeEventListener('change', preferenceChanged);
       document.removeEventListener('visibilitychange', visibilityChanged);
-      if (owners.get(video) === controller) owners.delete(video);
+      if (sceneOwners.get(video) === controller) sceneOwners.delete(video);
     }
   };
-  owners.set(video, controller);
+  sceneOwners.set(video, controller);
   video.autoplay = false;
   video.muted = true;
   video.playsInline = true;

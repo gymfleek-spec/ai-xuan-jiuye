@@ -412,7 +412,7 @@ function drawNotebookDial(svg, palaces, {palace, branch}) {
 
 export function attachZiwei(dialog, content, paint, openBook) {
   const emptyInput = () => ({ year: '', month: '', day: '', precision: 'unknown', time: '', gender: '', place: '' });
-  let alias = '', question = '', chosenTopic = '', ritualTimer;
+  let alias = '', question = '', relationship = '', chosenTopic = '', ritualTimer;
   let activeHouse = '', cardFromChart = false, lastAction = '';
   const notebook = () => notebooks[focusPalace];
   const topicsForVisit = () => notebookTopics(question, notebook().prompts);
@@ -434,11 +434,31 @@ export function attachZiwei(dialog, content, paint, openBook) {
     document.getElementById('ziwei-error').textContent = error.message;
     if (field) { field.setAttribute('aria-invalid', 'true'); field.focus(); }
   }
+  const INTRO_BRANCHES = {
+    mind: {
+      foxSpeaker: '九爺・挨近茶几',
+      foxLine: '當呢度係深夜飲茶傾偈嘅地方。心口壓住邊件事，慢慢擺上枱面。',
+      xuanSpeaker: '玄・語氣平穩',
+      xuanLine: '先講清楚，睇盤係陪你睇清選擇，唔係幫你拍板。',
+      nextLabel: '好，我想拆開睇吓'
+    },
+    first: {
+      foxSpeaker: '九爺・尾尖輕擺',
+      foxLine: '我係九爺，隔離係玄。嚟呢度似飲夜茶傾人生，唔會講啲嚇人說話。',
+      xuanSpeaker: '玄・微微點頭',
+      xuanLine: '我哋用紫微盤對照日常。睇盤只係陪你睇清選擇，唔會幫你拍板。',
+      nextLabel: '聽落幾好，試吓先'
+    }
+  };
   function showEntrance() {
-    paint(`<h2 id="dialog-title">玄</h2><p class="speech" id="desk-question">係咪有問題想問我？</p><div class="desk-replies"><button class="button primary" type="button" data-ziwei="greet" data-reply="yes">有呀，想傾吓。</button><button class="button secondary" type="button" data-ziwei="greet" data-reply="curious">你係邊位？</button></div>`, 'entrance');
+    paint(`<div class="dialogue-card"><div class="speaker-row"><span class="speaker-tag">玄・輕搖摺扇</span><span class="round-step">茶室開場 1 / 3</span></div><h2 class="dialogue-line" id="dialog-title">出面咁大雨，飲杯熱茶定吓神先。嚟到九巷，唔使急住講。</h2><div class="reply-stack"><button class="reply-btn reply-btn--primary" type="button" data-ziwei="intro-reply" data-reply="mind"><span>有啲心事，想搵人拆吓。</span><span class="reply-arrow" aria-hidden="true">›</span></button><button class="reply-btn reply-btn--secondary" type="button" data-ziwei="intro-reply" data-reply="first"><span>第一次嚟，想了解吓。</span><span class="reply-arrow" aria-hidden="true">›</span></button></div><div class="dock-footer"><button class="ghost-link" type="button" data-ziwei="intro-skip" aria-label="跳過茶室開場對白，直接選擇今晚話題">跳過開場，直接揀話題</button></div></div>`, 'entrance');
   }
-  function showChoice(reply) {
-    const hello = reply === 'curious' ? '我係玄，呢位係九爺。' : reply === 'yes' ? '好呀。' : '';
+  function showIntroFollowup(reply) {
+    const branch = Object.hasOwn(INTRO_BRANCHES, reply) ? INTRO_BRANCHES[reply] : null;
+    if (!branch) return;
+    paint(`<div class="dialogue-card"><div class="speaker-row"><h2 class="speaker-tag" id="dialog-title">九巷茶桌</h2><span class="round-step">茶室開場 2 / 3</span></div><div class="dialogue-duo"><div class="dialogue-beat dialogue-beat--fox"><span class="speaker-tag speaker-tag--fox">${branch.foxSpeaker}</span><p>${branch.foxLine}</p></div><div class="dialogue-beat"><span class="speaker-tag">${branch.xuanSpeaker}</span><p>${branch.xuanLine}</p></div></div><div class="reply-stack"><button class="reply-btn reply-btn--primary" type="button" data-ziwei="intro-next"><span>${branch.nextLabel}</span><span class="reply-arrow" aria-hidden="true">›</span></button></div><div class="dock-footer"><button class="ghost-link" type="button" data-ziwei="intro-skip" aria-label="跳過茶室開場對白，直接選擇今晚話題">跳過開場，直接揀話題</button></div></div>`, 'intro-reply');
+  }
+  function showChoice() {
     const plaques = {
       官祿: ['官','留低定轉彎'], 夫妻: ['夫','關係拉扯'], 田宅: ['田','界線與歸屬'],
       財帛: ['財','籌碼與節奏'], 命宮: ['命','大運轉折']
@@ -451,26 +471,28 @@ export function attachZiwei(dialog, content, paint, openBook) {
         <span class="topic-arrow" aria-hidden="true">›</span>
       </button>`;
     }).join('');
-    paint(`<header class="topic-heading"><p class="topic-eyebrow">玄・輕輕合上摺扇</p><h2 id="dialog-title">${hello}想由邊方面睇起？</h2><p class="topic-guide">先揀你今晚最在意嗰一件事，其餘之後隨時可以再睇。</p></header><div class="desk-topics" role="group" aria-label="話題選擇">${cards}</div>`, 'interaction');
+    paint(`<div class="dialogue-card"><header class="topic-heading"><div class="speaker-row"><p class="topic-eyebrow">玄・輕輕合上摺扇</p><span class="round-step">揀選話題 3 / 3</span></div><p class="topic-fox-lead">九爺：茶仲熱，唔使一次過問晒。先由最掛心嗰件事開始。</p><h2 id="dialog-title">今晚最想先拆邊一件事？</h2><p class="topic-guide">揀一個方向先起盤，其餘四個之後隨時可以再睇。</p></header><div class="desk-topics" role="group" aria-label="話題選擇">${cards}</div></div>`, 'interaction');
   }
   const get = id => document.getElementById(id);
   const formError = '<p id="ziwei-error" class="form-error" role="alert"></p>';
   function showAlias() {
-    paint(`<p class="desk-speaker">玄 · ${READING_TOPICS[focusPalace].label}手記　01 / 03</p><h2 id="dialog-title">點稱呼你好？</h2><form id="career-alias-form" autocomplete="off" novalidate><div class="profile-fields"><label for="ziwei-alias">寫個化名，等我為你開卷。<input id="ziwei-alias" maxlength="18" placeholder="例如：阿澄" required></label></div>${formError}<div class="dialog-actions"><button class="button primary" type="submit">填生辰</button>${action('返去揀話題','choose-focus','secondary')}</div></form>`, 'career-setup');
+    paint(`<p class="desk-speaker">玄 · ${READING_TOPICS[focusPalace].label}手記　01 / 03</p><h2 id="dialog-title">點稱呼你好？</h2><form id="career-alias-form" autocomplete="off" novalidate><div class="profile-fields"><label for="ziwei-alias">寫個化名，等我為你開卷。<input id="ziwei-alias" maxlength="18" placeholder="例如：阿澄" required></label></div>${formError}<div class="dialog-actions dialog-actions--pair">${action('返去揀話題','choose-focus','secondary')}<button class="button primary" type="submit">填生辰</button></div></form>`, 'career-setup');
     get('ziwei-alias').value = alias;
   }
   function showNotebookBirth() {
     chart = reviewed = null;
-    paint(`<p class="desk-speaker">玄 · 生辰入盤　02 / 03</p><h2 id="dialog-title">留低出生時間，等玄為你開盤。</h2><form id="career-birth-form" autocomplete="off" novalidate><div class="profile-fields"><label for="ziwei-date">西曆出生日期<input id="ziwei-date" type="date" min="1900-01-01" required></label><label for="ziwei-time">出生地當地時間<input id="ziwei-time" type="time" required></label><label for="ziwei-gender">性別<select id="ziwei-gender" required><option value="">請選擇</option><option value="male">男</option><option value="female">女</option></select></label></div><p class="privacy-note">唔肯定時辰，可以先核對，唔使勉強估。</p>${formError}<div class="dialog-actions"><button class="button primary" type="submit">下一步</button>${action('返回稱呼','edit-alias','secondary')}</div></form>`, 'career-setup');
+    paint(`<p class="desk-speaker">玄 · 生辰入盤　02 / 03</p><h2 id="dialog-title">留低出生時間，等玄為你開盤。</h2><form id="career-birth-form" autocomplete="off" novalidate><div class="profile-fields"><div class="profile-row"><label for="ziwei-date">西曆出生日期<input id="ziwei-date" type="date" min="1900-01-01" required></label><label for="ziwei-time">出生地當地時間<input id="ziwei-time" type="time" required></label></div><div class="profile-row"><label for="ziwei-gender">性別<select id="ziwei-gender" required><option value="">請選擇</option><option value="male">男</option><option value="female">女</option></select></label><label for="ziwei-place">出生地／現居城市（可不填）<input id="ziwei-place" type="text" maxlength="80" placeholder="例如：香港（可不填）" autocomplete="off"></label></div></div><p class="privacy-note">唔肯定時辰，可以先核對，唔使勉強估。出生地不作校時。</p>${formError}<div class="dialog-actions dialog-actions--pair">${action('返回稱呼','edit-alias','secondary')}<button class="button primary" type="submit">下一步</button></div></form>`, 'career-setup');
     get('ziwei-date').value = input.day ? [input.year,input.month,input.day].join('-') : '';
     get('ziwei-time').value = input.time;
     get('ziwei-gender').value = input.gender;
+    get('ziwei-place').value = input.place || '';
   }
   function showQuestion() {
     chosenTopic = '';
     chart = reviewed = null;
-    paint(`<p class="desk-speaker">玄 · 一事一問　03 / 03</p><h2 id="dialog-title">${notebook().question}</h2><p id="career-summary" class="career-summary"></p><form id="career-question-form" autocomplete="off" novalidate><div class="profile-fields"><label for="ziwei-question">寫低想問嘅事（選填）<textarea id="ziwei-question" maxlength="240" rows="3" placeholder="${notebook().example}"></textarea></label></div><p class="privacy-note">${notebook().privacy}</p>${formError}<div class="dialog-actions"><button class="button primary" type="submit">開始為我排盤</button><button class="button question-skip" type="submit" value="skip-question" aria-label="略過提問，直接起盤">略過提問</button>${action('修改生辰','career-birth','secondary')}</div></form>`, 'career-setup');
+    paint(`<p class="desk-speaker">玄 · 一事一問　03 / 03</p><h2 id="dialog-title">${notebook().question}</h2><p id="career-summary" class="career-summary"></p><form id="career-question-form" autocomplete="off" novalidate><div class="profile-fields"><label for="ziwei-relationship">感情狀況（可選）<select id="ziwei-relationship"><option value="">未提供</option><option value="single">單身</option><option value="dating">交往中</option><option value="married">已婚</option><option value="other">其他</option><option value="withheld">不想透露</option></select></label><label for="ziwei-question">寫低想問嘅事（選填）<textarea id="ziwei-question" maxlength="240" rows="2" placeholder="${notebook().example}"></textarea></label></div><p class="privacy-note">${notebook().privacy}</p>${formError}<div class="dialog-actions"><button class="button primary" type="submit">開始為我排盤</button><div class="dialog-actions-row"><button class="button question-skip" type="submit" value="skip-question" aria-label="略過提問，直接起盤">略過提問</button>${action('修改生辰','career-birth','secondary')}</div></div></form>`, 'career-setup');
     get('career-summary').textContent = alias + '　／　' + [input.year,input.month,input.day].join(' · ') + '　' + input.time + '　' + (input.gender === 'male' ? '男' : '女');
+    get('ziwei-relationship').value = relationship;
     get('ziwei-question').value = question;
   }
   function startRitual(reading) {
@@ -697,7 +719,8 @@ ${order.map((palace,i) => {
 
   content.addEventListener('input', event => {
     if (active && notebook() && event.target.id === 'ziwei-question') question = event.target.value;
-    if (active && notebook() && ['ziwei-question','ziwei-alias','ziwei-date','ziwei-time','ziwei-gender'].includes(event.target.id)) event.target.removeAttribute('aria-invalid');
+    if (active && notebook() && event.target.id === 'ziwei-relationship') relationship = ['','single','dating','married','other','withheld'].includes(event.target.value) ? event.target.value : '';
+    if (active && notebook() && ['ziwei-question','ziwei-alias','ziwei-date','ziwei-time','ziwei-gender','ziwei-place','ziwei-relationship'].includes(event.target.id)) event.target.removeAttribute('aria-invalid');
     const key = event.target.dataset.ziweiField;
     if (!active || !key || !Object.hasOwn(input, key)) return;
     input[key] = event.target.value; chart = reviewed = null;
@@ -719,7 +742,8 @@ ${order.map((palace,i) => {
     if (form === 'career-birth-form') {
       const [year='',month='',day=''] = get('ziwei-date').value.split('-');
       const time=get('ziwei-time').value, gender=get('ziwei-gender').value;
-      const next = {year,month,day,time,precision:'exact',gender,place:''};
+      const place=(get('ziwei-place')?.value || '').trim();
+      const next = {year,month,day,time,precision:'exact',gender,place};
       const issue=getZiweiError(next);
       if (issue || !['male','female'].includes(gender)) {
         const field=issue?.field || 'gender';
@@ -728,6 +752,8 @@ ${order.map((palace,i) => {
       input=next; showQuestion(); return;
     }
     if (form === 'career-question-form') {
+      const relEl = get('ziwei-relationship');
+      if (relEl) relationship = ['','single','dating','married','other','withheld'].includes(relEl.value) ? relEl.value : '';
       question = event.submitter?.value === 'skip-question' ? '' : get('ziwei-question').value.trim();
       if (question.length>240) return errorMessage({field:'question',message:'請寫低一條 240 字以內嘅問題。'});
       try {
@@ -751,12 +777,17 @@ ${order.map((palace,i) => {
     const trigger = event.target.closest('button[data-ziwei]');
     if (!active || !trigger || content.inert) return;
     const name = trigger.dataset.ziwei;
-    if (name === 'greet' && ['curious', 'yes'].includes(trigger.dataset.reply)) showChoice(trigger.dataset.reply);
+    if (name === 'intro-reply' && Object.hasOwn(INTRO_BRANCHES, trigger.dataset.reply)) showIntroFollowup(trigger.dataset.reply);
+    if (name === 'intro-next' || name === 'intro-skip') showChoice();
     if (name === 'choose-focus') { clearVisit(); showChoice(); }
     if (name === 'focus' && Object.hasOwn(READING_TOPICS,trigger.dataset.palace)) { focusPalace=trigger.dataset.palace; showAlias(); }
     if (notebook()) {
       if (name === 'edit-alias') showAlias();
-      if (name === 'career-birth') showNotebookBirth();
+      if (name === 'career-birth') {
+        const relEl = get('ziwei-relationship');
+        if (relEl && ['','single','dating','married','other','withheld'].includes(relEl.value)) relationship = relEl.value;
+        showNotebookBirth();
+      }
       if (name === 'example') {
         const {year,month,day,time,gender}=NOTEBOOK_EXAMPLE;
         get('ziwei-date').value=[year,month,day].join('-'); get('ziwei-time').value=time; get('ziwei-gender').value=gender;
@@ -793,7 +824,7 @@ ${order.map((palace,i) => {
       catch { chart = null; document.getElementById('ziwei-error').textContent = '未能建立命盤。請核對資料或重新載入後再試；未有排盤結果。'; }
     }
   });
-  function clearVisit() { clearTimeout(ritualTimer); alias=question=chosenTopic=activeHouse=lastAction=''; cardFromChart=false; input=emptyInput(); focusPalace=''; chart=reviewed=null; }
+  function clearVisit() { clearTimeout(ritualTimer); alias=question=relationship=chosenTopic=activeHouse=lastAction=''; cardFromChart=false; input=emptyInput(); focusPalace=''; chart=reviewed=null; }
   dialog.addEventListener('close', () => { if (!dialog.open) { clearVisit(); active=false; } });
   return skipIntro => { clearVisit(); active=true; if (skipIntro) showDate(); else showEntrance(); };
 }

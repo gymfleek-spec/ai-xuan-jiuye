@@ -37,7 +37,7 @@ function fixture(reduce=false,openBook) {
   const date = () => { type('year','2000'); type('month','8'); type('day','16'); submit('ziwei-date-form'); };
   const options = (precision = 'exact') => { type('precision',precision); if (precision === 'exact') type('time','03:30'); type('gender','female'); submit('ziwei-options-form'); };
   const field=id=>globalThis.document.getElementById('ziwei-'+id);
-  const start=(palace='官祿')=>{dialog.open=true;open(false);click('greet',{reply:'yes'});click('focus',{palace});};
+  const start=(palace='官祿')=>{dialog.open=true;open(false);click('intro-reply',{reply:'mind'});click('intro-next');click('focus',{palace});};
   const alias=(value='小晴')=>{field('alias').value=value;submit('career-alias-form');};
   const born=(day='1995-08-15',time='09:30',gender='male')=>{for(const [k,v] of [['date',day],['time',time],['gender',gender]])field(k).value=v;submit('career-birth-form');};
   const ask=(value='幾樣工作同時要交，點排先後？')=>{field('question').value=value;submit('career-question-form');};
@@ -52,18 +52,37 @@ function fixture(reduce=false,openBook) {
 
 test('the desk waits for the film; a blocked click cannot choose a topic', () => {
   const f=fixture(); try {
-    f.open(false); f.content.inert=true; f.click('greet',{reply:'yes'});
-    assert.equal(f.phase,'entrance'); f.content.inert=false; f.click('greet',{reply:'invalid'});
-    assert.equal(f.phase,'entrance'); f.click('greet',{reply:'yes'});
+    f.open(false); f.content.inert=true; f.click('intro-reply',{reply:'mind'});
+    assert.equal(f.phase,'entrance'); f.content.inert=false; f.click('intro-reply',{reply:'invalid'});
+    assert.equal(f.phase,'entrance'); f.click('intro-reply',{reply:'mind'});
+    assert.equal(f.phase,'intro-reply'); f.click('intro-next');
     assert.equal(f.phase,'interaction');
   } finally { f.restore(); }
 });
-test('integrated tea room: both greetings open five labelled jade topic buttons with one-click routing', () => {
+test('integrated tea room: three-round tearoom dialogue branches and intro-skip open five labelled topic buttons', () => {
   const f=fixture(); try {
-    for (const [reply,copy] of [['curious','我係玄，呢位係九爺。'],['yes','好呀。']]) {
-      f.open(false);assert.match(f.html,/有呀，想傾吓/);assert.match(f.html,/你係邊位/);
-      assert.doesNotMatch(f.html,/look-altar|望吓周圍先|aria-pressed="true"|<form/);
-      f.click('greet',{reply}); assert.equal(f.phase,'interaction'); assert.ok(f.html.includes(copy));
+    for (const [reply,foxCopy,xuanCopy,nextCopy] of [
+      ['mind','當呢度係深夜飲茶傾偈嘅地方。心口壓住邊件事，慢慢擺上枱面。','先講清楚，睇盤係陪你睇清選擇，唔係幫你拍板。','好，我想拆開睇吓'],
+      ['first','我係九爺，隔離係玄。嚟呢度似飲夜茶傾人生，唔會講啲嚇人說話。','我哋用紫微盤對照日常。睇盤只係陪你睇清選擇，唔會幫你拍板。','聽落幾好，試吓先']
+    ]) {
+      f.open(false);
+      assert.equal(f.phase,'entrance');
+      assert.match(f.html,/出面咁大雨，飲杯熱茶定吓神先/);
+      assert.match(f.html,/有啲心事，想搵人拆吓/);
+      assert.match(f.html,/第一次嚟，想了解吓/);
+      assert.match(f.html,/data-ziwei="intro-skip"/);
+      assert.doesNotMatch(f.html,/look-altar|望吓周圍先|aria-pressed="true"|<form|style=|on\w+=/);
+      f.click('intro-reply',{reply});
+      assert.equal(f.phase,'intro-reply');
+      assert.ok(f.html.includes(foxCopy));
+      assert.ok(f.html.includes(xuanCopy));
+      assert.ok(f.html.includes(nextCopy));
+      assert.match(f.html,/data-ziwei="intro-skip"/);
+      f.click('intro-next');
+      assert.equal(f.phase,'interaction');
+      assert.match(f.html,/玄・輕輕合上摺扇/);
+      assert.match(f.html,/茶仲熱，唔使一次過問晒/);
+      assert.match(f.html,/今晚最想先拆邊一件事？/);
       const cards = [...f.html.matchAll(/<button[^>]*class="topic-card" type="button" data-ziwei="focus" data-palace="([^"]+)" aria-label="([^"]+)" aria-describedby="([^"]+)"/g)];
       assert.deepEqual(cards.map(m=>m.slice(1)), [
         ['官祿','事業，官祿宮','topic-hint-官祿'], ['夫妻','愛情，夫妻宮','topic-hint-夫妻'],
@@ -75,13 +94,20 @@ test('integrated tea room: both greetings open five labelled jade topic buttons 
       f.click('focus',{palace:'官祿'}); assert.equal(f.phase,'career-setup');assert.match(f.html,/點稱呼你好/);
       f.click('choose-focus'); assert.equal(f.phase,'interaction');
     }
-    assert.equal(f.phases.filter(v=>v==='entrance').length,2);
+    // Skip from Round 1 straight to 5 topic cards
+    f.open(false); assert.equal(f.phase,'entrance');
+    f.click('intro-skip'); assert.equal(f.phase,'interaction');
+    assert.match(f.html,/今晚最想先拆邊一件事？/);
+    // Skip from Round 2 straight to 5 topic cards
+    f.open(false); f.click('intro-reply',{reply:'first'}); assert.equal(f.phase,'intro-reply');
+    f.click('intro-skip'); assert.equal(f.phase,'interaction');
+    assert.equal(f.phases.filter(v=>v==='entrance').length,4);
   } finally { f.restore(); }
 });
 test('each topic opens its actual palace and twelve houses from a fictitious chart', () => {
   for(const [palace, label] of [['官祿','事業'],['夫妻','愛情'],['田宅','家庭'],['財帛','財運'],['命宮','未來方向']]) {
     const f=fixture();try{
-      f.open(false);f.click('greet',{reply:'yes'});f.click('focus',{palace});assert.ok(f.html.includes(label));
+      f.open(false);f.click('intro-skip');f.click('focus',{palace});assert.ok(f.html.includes(label));
       assert.match(f.html,/點稱呼你好/); f.alias();f.born();f.ask('');
       assert.equal(f.phase,'career-ritual');f.endRitual();assert.equal(f.phase,'career-comic');
       assert.ok(f.html.includes('免費'+label+'手記'));
@@ -754,4 +780,56 @@ test('integrated tea room: safety answers and offer gate apply even on a differe
       assert.ok(shown.reply.includes(answer),shown.reply);
     } finally {f.restore();}
   }
+});
+
+test('integrated tea room: optional place and relationship fields stay local, do not alter chart, and clear on re-entry', () => {
+  const received = [];
+  const f = fixture(true, v => received.push(v));
+  try {
+    // 1. Blank optional place and relationship still cast chart cleanly
+    f.start('夫妻');
+    f.alias('阿澄');
+    assert.match(f.html, /id="ziwei-place"[^>]*maxlength="80"/);
+    assert.match(f.html, /出生地不作校時/);
+    f.born('1995-08-15', '09:30', 'male');
+    assert.match(f.html, /id="ziwei-relationship"/);
+    assert.match(f.html, /<option value="single">單身<\/option>/);
+    assert.match(f.html, /<option value="married">已婚<\/option>/);
+    f.ask('');
+    f.tick();
+    const baselineChart = JSON.stringify(received[0].chart);
+    assert.equal(received[0].input.place, '');
+
+    // 2. Filled optional place and relationship keep identical chart and preserve values across back-navigation
+    f.close();
+    f.start('夫妻');
+    f.alias('阿澄');
+    assert.equal(f.field('place').value, '');
+    f.field('place').value = '香港九龍';
+    f.born('1995-08-15', '09:30', 'male');
+    assert.equal(f.field('relationship').value, '');
+    f.field('relationship').value = 'dating';
+    f.click('career-birth');
+    assert.equal(f.field('place').value, '香港九龍');
+    f.submit('career-birth-form');
+    assert.equal(f.field('relationship').value, 'dating');
+    f.ask('');
+    f.tick();
+    assert.equal(received[1].input.place, '香港九龍');
+    assert.equal(JSON.stringify(received[1].chart), baselineChart, 'place/relationship never alter chart calculation');
+
+    // 3. Overlong place (>80 chars) is rejected safely
+    f.click('career-birth');
+    f.field('place').value = '香'.repeat(81);
+    f.submit('career-birth-form');
+    assert.match(f.nodes['ziwei-error'].textContent, /80/);
+
+    // 4. Closing/returning to door clears both place and relationship on re-entry
+    f.close();
+    f.start('官祿');
+    f.alias('另一位');
+    assert.equal(f.field('place').value, '');
+    f.born('1995-08-15', '09:30', 'male');
+    assert.equal(f.field('relationship').value, '');
+  } finally { f.restore(); }
 });

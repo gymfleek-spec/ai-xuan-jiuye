@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#141b1c">
+<meta name="theme-color" content="#0d1211">
 <meta name="referrer" content="no-referrer">
 <meta name="prototype-version" content="@@VERSION@@">
 <meta name="waitlist-endpoint" content="@@WAITLIST_ENDPOINT@@">
@@ -14,12 +14,18 @@
 @@STYLE@@
 </head>
 <body>
-<section id="threshold" aria-label="玄與九爺入室">
+<section id="threshold" data-stage="threshold" aria-label="玄與九爺入室">
   <header class="threshold-brand"><strong>玄與九爺</strong><span>九巷茶室　／　夜訪</span></header>
-  <div class="film-stage" id="film-stage" data-arrival="@@ARRIVAL@@" data-entry="@@ENTRY@@" data-door="@@DOOR@@" data-desk="@@DESK@@">
-    <div class="scene-media" id="scene-media"><img id="scene-poster" src="@@LOBBY@@" width="1080" height="1920" alt="玄與灰狐九爺在枱前等你。" fetchpriority="high">
-    <video id="scene-video" muted playsinline disablepictureinpicture disableremoteplayback preload="none" aria-hidden="true" hidden></video><canvas id="scene-hold" aria-hidden="true" hidden></canvas></div>
-    <div class="knock" id="invitation"><p>九巷仍然亮住燈。</p><h1>入嚟坐，慢慢講。</h1><button id="enter" class="btn-luopan" type="button" aria-label="推門入座" disabled>
+  <button class="skip-entry" id="skip-entry" type="button" data-action="skip-entry" aria-label="跳過茶室入場動畫，直接入座" inert>直接入座</button>
+  <div class="film-stage" id="film-stage" data-door-video="@@TEA_DOOR_VIDEO@@" data-entry-video="@@TEA_ENTRY_VIDEO@@" data-seat-video="@@TEA_SEAT_VIDEO@@" data-door-poster="@@TEA_DOOR@@" data-seat-poster="@@TEA_SEAT@@">
+    <div class="scene-media" id="scene-media" data-stage="threshold">
+      <div class="art-frame">
+        <img class="art-img" id="scene-poster" src="@@TEA_DOOR@@" width="720" height="1280" alt="雕花木門半開，窗外落住夜雨；九巷茶室暖燈下，玄同灰狐九爺喺圓茶几前等你。" fetchpriority="high">
+        <video class="art-video" id="scene-video" muted playsinline disablepictureinpicture disableremoteplayback preload="none" aria-hidden="true" hidden></video>
+        <canvas class="art-hold" id="scene-hold" aria-hidden="true" hidden></canvas>
+      </div>
+    </div>
+    <div class="knock" id="invitation"><p>出面落緊雨，九巷仲亮住燈。</p><h1>入嚟飲杯茶，慢慢講。</h1><button id="enter" class="btn-luopan" type="button" aria-label="推門入座" disabled>
       <span class="corner-bracket cb-tl" aria-hidden="true"></span>
       <span class="corner-bracket cb-tr" aria-hidden="true"></span>
       <span class="corner-bracket cb-bl" aria-hidden="true"></span>
@@ -37,10 +43,10 @@
       <svg class="btn-luopan-arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path d="M5 12H18M18 12L13 7M18 12L13 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
-    </button></div>
+    </button><p id="entry-foot">免費入室試盤 · 唔使登入或付款</p><p id="viewer-help" role="status">如果撳唔到「推門入座」，可以用手機瀏覽器重新打開呢頁。</p></div>
+    <div class="beat-caption" aria-hidden="true"><p class="beat-caption-text" id="beat-caption-text"></p></div>
   </div>
-  <p id="entry-foot">免費入室試盤 · 唔使登入或付款</p>
-  <p id="viewer-help" role="status">如果撳唔到「推門入座」，可以用手機瀏覽器重新打開呢頁。</p>
+  <p class="sr-only" id="scene-live" role="status" aria-live="polite"></p>
 </section>
 <dialog id="consult" aria-labelledby="dialog-title">
   <div class="desk-art" id="desk-scene" aria-label="玄與九爺陪你慢慢講"></div>

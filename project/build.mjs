@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -34,7 +34,7 @@ const policy=(offline)=>"default-src 'none'; script-src "+(offline?[hashSrc(engi
 let inline=bindEndpoint(html).replace('@@POLICY@@',policy(true)).replace('<head>',()=>'<head>\n<!-- '+notices.replaceAll('-->','-- >')+' -->').replace('@@STYLE@@',()=>'<style>'+css+'</style>').replace('@@SCRIPTS@@',()=>'<script>'+engine+'</script><script>'+app+'</script>');
 const files=new Map([['reading.css',css],['reading.js',app],['iztro-2.6.5.js',engine],['THIRD_PARTY_NOTICES.txt',notices]]);
 let pub=bindEndpoint(html,waitlist,events).replace('@@POLICY@@',policy(false)).replace('@@STYLE@@','<link rel="stylesheet" href="reading.css?v='+sha(css).slice(0,9)+'">').replace('@@SCRIPTS@@','<script defer src="iztro-2.6.5.js"></script><script defer src="reading.js?v='+sha(app).slice(0,9)+'"></script>');
-const media={ARRIVAL:['arrival-same-room-v2.mp4','video/mp4'],ENTRY:['office-entry-same-room-v1.mp4','video/mp4'],LOBBY:['desk-same-room-v2.jpg','image/jpeg'],DOOR:['office-door-a4.jpg','image/jpeg'],DESK:['desk-same-room-v2.jpg','image/jpeg'],SHARE_PORTRAIT:['jiuye-v2.png','image/png'],BOOK_ART:['book-seat.png','image/png']};
+const media={TEA_DOOR_VIDEO:['tea-door-idle.mp4','video/mp4'],TEA_ENTRY_VIDEO:['tea-entry-walkin.mp4','video/mp4'],TEA_SEAT_VIDEO:['tea-seat-idle.mp4','video/mp4'],TEA_DOOR:['tea-door.jpg','image/jpeg'],TEA_SEAT:['tea-seat.jpg','image/jpeg'],DESK:['desk-same-room-v2.jpg','image/jpeg'],SHARE_PORTRAIT:['jiuye-v2.png','image/png'],BOOK_ART:['book-seat.png','image/png']};
 for(const [key,[name,mime]] of Object.entries(media)){
   const path='assets/'+name, bytes=readFileSync(join(root,path)), marker='@@'+key+'@@';
   assert.ok(html.includes(marker)); files.set(path,bytes);
@@ -44,10 +44,11 @@ for(const [key,[name,mime]] of Object.entries(media)){
 files.set('index.html',pub);
 for(const page of [pub,inline])assert.doesNotMatch(page,/@@[A-Z_]+@@|韓國範山|HK\$248/);
 assert.doesNotMatch(inline,/<script[^>]+src=|(?:src|href)="(?:art\/|reading\.|iztro-)/i);
+rmSync(output,{recursive:true,force:true});
 for(const [name,value] of files) out(join(output,name),value);
 const disk=readdirSync(output,{recursive:true,withFileTypes:true}).filter(x=>x.isFile()).map(e=>join(e.parentPath,e.name).slice(output.length+1)).sort();
 assert.deepEqual(disk,[...files.keys()].sort(),'unexpected file in publish directory');
-const info={version,artwork:4,views:5,bytes:[...files.values()].reduce((n,s)=>n+Buffer.byteLength(s),0),files:Object.fromEntries([...files].map(([p,v])=>[p,sha(v)])),portable_sha256:sha(inline)};
+const info={version,artwork:Object.keys(media).length,views:5,bytes:[...files.values()].reduce((n,s)=>n+Buffer.byteLength(s),0),files:Object.fromEntries([...files].map(([p,v])=>[p,sha(v)])),portable_sha256:sha(inline)};
 out(single,inline);
 out(join(root,'index.html'),inline);out(join(root,'release-manifest.json'),JSON.stringify(info,null,2)+'\n');
 console.log(JSON.stringify({version:info.version,mode:'release',files:files.size,publicBytes:info.bytes,singleFileBytes:Buffer.byteLength(inline),portable_sha256:info.portable_sha256}));
