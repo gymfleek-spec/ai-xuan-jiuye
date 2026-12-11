@@ -1,3 +1,37 @@
+# 0.23.0｜v2 純香港廟街 24.00 秒無縫進店母片＋慢女聲音軌＋5 角度兩層 RPG 開場（填名打後零改動）
+
+依用戶指令保留第一版 01 號門口首頁（`tea-door-idle.mp4`、`tea-door.jpg`）並徹底剷走舊白牆黑瓦古巷及中間重播門口，換入經 Lead 抽幀覆核之 v2 純香港廟街無縫進店三件組（來源目錄 `/Users/simsonpersonal/OpenBot/Shared/AI玄學/v023-rpg-assets/`，對應字幕時間軸 `temple-street-entry-v2-subtitles.json`，SHA-256 前 16 碼 `2643704f2f9fb948`），24.00 秒無聲母片（Google Flow Omni 1.2 Flash 補拍純廟街前段 24 點數＋既有廟街橫巷＋純室內穿茶煙行近玄與九爺，尾幀精準對齊 `tea-seat.jpg`）與 24.00 秒 `zh-HK-HiuGaaiNeural` 疲憊慢女聲（`rate -4%`、`pitch -2Hz`，無沙聲 4 階濾波夜雨）100% 等長對齊，並於 `TEAROOM_ENTRY_BEATS` 逐字同步 4 句起止時間（`0.35–5.786s`、`6.136–11.964s`、`12.314–17.726s`、`18.076–23.231s`）與雙行顯示；落座後改為 5 角度 × 兩層 RPG 分支對話樹（規格來源 `/Users/simsonpersonal/OpenBot/Shared/AI玄學/v023-rpg-spec/rpg-dialogue-spec.json`），填名頁 `showAlias()` 打後零改動。
+
+| 檔案 | 對應階段與來源說明 | 尺寸／時長 | 檔案體積 | SHA-256（前 16 碼） |
+| --- | --- | --- | --- | --- |
+| `assets/temple-street-entry.mp4` | v2 純香港廟街無縫進店母片（來源 `temple-street-entry-v2.mp4`：純廟街雨夜慢步→暖燈橫巷雕花木門→純室內穿茶煙行近玄與九爺，無聲 faststart） | 720 × 1280 ／ 24.00s | 4,534,569 bytes（4.32 MB） | `69c1d585bfe032b9` |
+| `assets/temple-street-entry.jpg` | v2 廟街首幀靜態海報（來源 `temple-street-entry-v2.jpg`，供首載與 `prefers-reduced-motion: reduce` 降級） | 720 × 1280 | 101,518 bytes（99 KB） | `8b42f23357319a6e` |
+| `assets/temple-street-entry-voice.m4a` | v2 疲憊慢女聲＋無沙聲雨夜腳步獨立音軌（來源 `temple-street-entry-v2-voice.m4a`，AAC 48 kHz 雙聲道） | 24.00s | 390,217 bytes（381 KB） | `7f1664916d939034` |
+
+# 0.22.3｜原生 24fps 12.25 秒加長推門入場片（用戶拍板版本 2／版本 B｜茶煙引路・穿霧見玄）＋四段「心聲」心理對白
+
+依用戶拍板選用第 2 個加長版本（版本 B｜茶煙引路・穿霧見玄），免費（0 額外扣分）將 `assets/tea-entry-walkin.mp4` 換入 12.25 秒原生 24fps 純淨無字網頁母片（`/Users/simsonpersonal/OpenBot/Shared/AI玄學/entry-demos-v3/entry-long-B-goldmist-raw.mp4`，重用前 4.25s 雨巷推門並無縫續拍 8.00s 穿霧行近茶几，720 × 1280、24fps、H.264、無聲 faststart）；取消 `v0.22.2` 前端 0.72× 慢放改回 `1.0×` 原生順播，對齊 12.25 秒四段「心聲」時間軸並於 `11.6s` 主動淡出留白接玄開場白。01 號封面（`tea-door-idle.mp4`、`tea-door.jpg`）、落座片（`tea-seat-idle.mp4`、`tea-seat.jpg`）及方向 A 起卦片（`tea-ritual-ink.mp4`）零改動。
+
+| 檔案 | 對應階段與來源說明 | 尺寸／時長 | 檔案體積 | SHA-256（前 16 碼） |
+| --- | --- | --- | --- | --- |
+| `assets/tea-entry-walkin.mp4` | 推門入室長鏡頭 v0.22.3（用戶拍板版本 2／版本 B Take 1：0–4.25s 雨巷推門＋4.25–12.25s 暖金茶煙引路穿霧走近玄與九爺，尾幀精準對齊 `tea-seat.jpg`） | 720 × 1280 ／ 12.25s | 3,230,774 bytes（3.08 MB） | `e2dda09b4d3f6b51` |
+
+# 0.22.1｜單資產換裝：用戶拍板「版本 3（版本 C｜流金茶煙迎客・推門引座）」入場片
+
+依用戶明確拍板保留現有 01 號門口待機片（`assets/tea-door-idle.mp4`）與首幀海報（`assets/tea-door.jpg`）作開頁封面（零改動），免費（0 額外扣分）將入場動畫 `assets/tea-entry-walkin.mp4` 換入版本 C 純淨無字網頁母片（`/Users/simsonpersonal/OpenBot/Shared/AI玄學/entry-demos-v2/entry-v3v1-C-goldmist-raw.mp4`，Google Flow Omni 1.2 Flash Take 2，720 × 1280、24fps、8.00s、H.264、無聲 faststart）；`tea-door-idle.mp4`、`tea-door.jpg`、`tea-seat-idle.mp4`、`tea-seat.jpg`、`tea-ritual-ink.mp4` 及所有互動／安全邏輯維持零改動。
+
+| 檔案 | 對應階段與來源說明 | 尺寸／時長 | 檔案體積 | SHA-256（前 16 碼） |
+| --- | --- | --- | --- | --- |
+| `assets/tea-entry-walkin.mp4` | 推門入室過渡 v0.22.1（用戶拍板版本 3／版本 C Take 2：雨夜九巷古門行近→第一身伸手推銅環木門→流金茶煙迎客步入茶室，尾幀精準對齊 `tea-seat.jpg`） | 720 × 1280 ／ 8.00s | 2,320,942 bytes（2.21 MB） | `0c7ed84ce9b58a6a` |
+
+# 0.22.0｜中式電影感起卦過渡動畫（方向 A：水墨流金・古銅羅盤）
+
+依用戶拍板選用方向 A（水墨流金・古銅羅盤），將填完生辰提問後原 1.2 秒靜態 SVG 轉盤升級為 8.00 秒雙主角同框中式起卦實拍過渡片（`assets/tea-ritual-ink.mp4`，Google Flow Omni 1.2 Flash Take 1，720 × 1280、24fps、無聲 faststart），於底部木茶几安全區疊加本機即時實算紫微命盤 3 句中式朱砂短語、`1.8s` 淡入「直接入卷 ›」跳過掣與「命盤已成 · 開卷」朱砂方印；保留系統減少動態（`prefers-reduced-motion: reduce`）與安全邊界提問即時降級，不改動既有人口、入場與落座三片及防遮臉表單版面。
+
+| 檔案 | 對應階段與來源說明 | 尺寸／時長 | 檔案體積 | SHA-256（前 16 碼） |
+| --- | --- | --- | --- | --- |
+| `assets/tea-ritual-ink.mp4` | 排盤起卦過渡 v0.22.0（用戶指定方向 A Take 1：玄收扇落手、茶煙化水墨金線托起古銅紫微羅盤、九爺轉頭凝望玉墜發光） | 720 × 1280 ／ 8.00s | 1,904,779 bytes（1.82 MB） | `edd91032a22b001c` |
+
 # 0.21.3｜單資產換裝：用戶指定 01 號（v0.20.0）門口待機片與首幀海報
 
 依用戶明確選擇「01」，免費（0 扣分）將 01 號門口待機片（即 `v0.20.0` Gemini Omni 1.2 Flash 5.00s 九巷茶室門口待機片，720 × 1280、24fps、無聲 faststart）及其首幀逐像素對齊海報換入 `assets/tea-door-idle.mp4` 與 `assets/tea-door.jpg`；完整保留 `v0.21.1`/`v0.21.2` 之 Kling 3.0 Pro 入場片（`tea-entry-walkin.mp4`）、落座片（`tea-seat-idle.mp4`）、落座海報（`tea-seat.jpg`）、300ms 柔和淡出轉場與防遮臉無硬切填表版面，其餘所有 JS／CSS／HTML 零改動。

@@ -25,7 +25,7 @@ const paragraphs=lines=>lines.map(v=>'<p>'+esc(v)+'</p>').join('');
 const chapters=bookPreviews(book,exampleTopic).map(c=>'<section class="chapter-preview"><h3>'+esc(c.title)+'</h3>'+paragraphs(c.lines)+'</section>').join('\n');
 let html=read(src,'page.html').replaceAll('@@VERSION@@',version).replace('@@ELEMENT@@',esc(book.element)).replace('@@CHAPTERS@@',()=>chapters);
 const withoutModules=s=>s.replace(/^import [^\n]+;\n/gm,'').replace(/^export \{[^\n]+ from [^\n]+;\n/gm,'').replace(/^export /gm,'');
-const app="(()=>{\n'use strict';\n"+getBirthDateError.toString()+'\n'+['scroll/empathy-copy.mjs','scroll/chart.mjs','scroll/book.mjs','motion/motion.mjs','ziwei.js','growth-config.mjs','scroll/analytics.mjs','scroll/share-art.mjs','shareCard.js','scroll/waitlist.mjs','scroll/result.mjs','scroll/reader.mjs'].map(f=>withoutModules(read(root,f))).join('\n')+'\n})();';
+const app="(()=>{\n'use strict';\n"+getBirthDateError.toString()+'\n'+['scroll/empathy-copy.mjs','scroll/chart.mjs','scroll/book.mjs','motion/motion.mjs','scroll/rpg-dialogue.mjs','ziwei.js','growth-config.mjs','scroll/analytics.mjs','scroll/share-art.mjs','shareCard.js','scroll/waitlist.mjs','scroll/result.mjs','scroll/reader.mjs'].map(f=>withoutModules(read(root,f))).join('\n')+'\n})();';
 assert.doesNotMatch(app,/^import |^export |<\/script/mi);assert.doesNotMatch(engine,/<\/script/i);
 const css=['style.css','visit.css','growth.css'].map(name=>read(src,name)).join('\n');
 const common="; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'";
@@ -34,7 +34,7 @@ const policy=(offline)=>"default-src 'none'; script-src "+(offline?[hashSrc(engi
 let inline=bindEndpoint(html).replace('@@POLICY@@',policy(true)).replace('<head>',()=>'<head>\n<!-- '+notices.replaceAll('-->','-- >')+' -->').replace('@@STYLE@@',()=>'<style>'+css+'</style>').replace('@@SCRIPTS@@',()=>'<script>'+engine+'</script><script>'+app+'</script>');
 const files=new Map([['reading.css',css],['reading.js',app],['iztro-2.6.5.js',engine],['THIRD_PARTY_NOTICES.txt',notices]]);
 let pub=bindEndpoint(html,waitlist,events).replace('@@POLICY@@',policy(false)).replace('@@STYLE@@','<link rel="stylesheet" href="reading.css?v='+sha(css).slice(0,9)+'">').replace('@@SCRIPTS@@','<script defer src="iztro-2.6.5.js"></script><script defer src="reading.js?v='+sha(app).slice(0,9)+'"></script>');
-const media={TEA_DOOR_VIDEO:['tea-door-idle.mp4','video/mp4'],TEA_ENTRY_VIDEO:['tea-entry-walkin.mp4','video/mp4'],TEA_SEAT_VIDEO:['tea-seat-idle.mp4','video/mp4'],TEA_DOOR:['tea-door.jpg','image/jpeg'],TEA_SEAT:['tea-seat.jpg','image/jpeg'],DESK:['desk-same-room-v2.jpg','image/jpeg'],SHARE_PORTRAIT:['jiuye-v2.png','image/png'],BOOK_ART:['book-seat.png','image/png']};
+const media={TEA_DOOR_VIDEO:['tea-door-idle.mp4','video/mp4'],TEA_ENTRY_VIDEO:['temple-street-entry.mp4','video/mp4'],TEA_ENTRY_POSTER:['temple-street-entry.jpg','image/jpeg'],TEA_ENTRY_AUDIO:['temple-street-entry-voice.m4a','audio/mp4'],TEA_SEAT_VIDEO:['tea-seat-idle.mp4','video/mp4'],TEA_RITUAL_VIDEO:['tea-ritual-ink.mp4','video/mp4'],TEA_DOOR:['tea-door.jpg','image/jpeg'],TEA_SEAT:['tea-seat.jpg','image/jpeg'],DESK:['desk-same-room-v2.jpg','image/jpeg'],SHARE_PORTRAIT:['jiuye-v2.png','image/png'],BOOK_ART:['book-seat.png','image/png']};
 for(const [key,[name,mime]] of Object.entries(media)){
   const path='assets/'+name, bytes=readFileSync(join(root,path)), marker='@@'+key+'@@';
   assert.ok(html.includes(marker)); files.set(path,bytes);

@@ -18,6 +18,10 @@ function visit() {
       prepend(k) { this.children.unshift(k); k.parentElement = this; },
       showModal() { this.open = true; },
       close() { this.open = false; this.handlers.close?.(); },
+      setAttribute(k, v) { this[k] = v; },
+      getAttribute(k) { return this[k] ?? null; },
+      play() { return Promise.resolve(); },
+      pause() {},
       querySelectorAll() { return []; }
     };
     nodes.set(id, n);
@@ -25,8 +29,11 @@ function visit() {
   };
   node('film-stage').dataset = {
     doorVideo: 'assets/tea-door-idle.mp4',
-    entryVideo: 'assets/tea-entry-walkin.mp4',
+    entryVideo: 'assets/temple-street-entry.mp4',
+    entryPoster: 'assets/temple-street-entry.jpg',
+    entryAudio: 'assets/temple-street-entry-voice.m4a',
     seatVideo: 'assets/tea-seat-idle.mp4',
+    ritualVideo: 'assets/tea-ritual-ink.mp4',
     doorPoster: 'assets/tea-door.jpg',
     seatPoster: 'assets/tea-seat.jpg'
   };
@@ -34,14 +41,17 @@ function visit() {
   const scenes = [], observed = [];
   const document = {
     hidden: false,
-    getElementById: node,
+    getElementById: id => id === 'ritual-stage' ? (nodes.get('story-content')?.innerHTML?.includes('id="ritual-stage"') ? node(id) : null) : node(id),
     documentElement: { classList: { add() {} } },
     addEventListener: (name, fn) => { events[name] = fn; }
   };
+  const TEAROOM_ENTRY_PLAYBACK_RATE = 1;
   const TEAROOM_ENTRY_BEATS = [
-    { id: 'beat1', from: 0, caption: '推開木門，茶室仲亮住燈。', announce: '推開雕花木門' },
-    { id: 'beat2', from: 2.4, caption: '窗外雨未停，入面茶仲暖。', announce: '望向木格窗外' },
-    { id: 'beat3', from: 5.2, caption: '茶斟好啦，請坐。', announce: '坐到圓木茶几前' }
+    { id: 'beat1', from: 0, caption: '「呢排條路越行越矇……其實我都唔知自己想點。」', announce: '雨夜行近九巷雕花木門' },
+    { id: 'beat2', from: 2.7, caption: '「唔係想人幫我決定，只係想知，前面仲有冇彎轉。」', announce: '伸手推開銅環木門' },
+    { id: 'beat3', from: 5.8, caption: '「算命信唔信好？算啦，反正心入面已經亂到咁。」', announce: '穿過暖金茶煙望見玄同九爺' },
+    { id: 'beat4', from: 8.8, caption: '「坐低聽吓先……或者，真係睇得清少少。」', announce: '行近圓木茶几準備入座' },
+    { id: 'beat5', from: 11.6, caption: '', announce: '坐到圓木茶几前' }
   ];
   const source = readFileSync(new URL('./reader.mjs', import.meta.url), 'utf8').replace(/^import .*;\n/gm, '');
   runInNewContext(source, {
@@ -49,8 +59,10 @@ function visit() {
     window: { scrollTo() {} },
     iztro: { version: '2.6.5' },
     TEAROOM_ENTRY_BEATS,
+    TEAROOM_ENTRY_PLAYBACK_RATE,
     TEAROOM_IDLE_ANNOUNCE: '雕花木門半開',
     TEAROOM_SEAT_ANNOUNCE: '坐到圓木茶几前',
+    TEAROOM_RITUAL_ANNOUNCE: '玄收起黑金摺扇起卦',
     TOPIC_CODE: { 田宅: 'family' },
     READING_TOPICS: { 田宅: { label: '家庭' } },
     guardGrowthOffer: v => v,
@@ -102,14 +114,21 @@ test('three-video tearoom visit runs door idle -> walk-in with 3 subtitles -> fr
   assert.equal(f.node('invitation').inert, true);
   assert.equal(f.node('skip-entry').inert, false);
   assert.equal(f.scenes.at(-1).id, 'entry');
-  assert.equal(f.scenes.at(-1).src, 'assets/tea-entry-walkin.mp4');
+  assert.equal(f.scenes.at(-1).src, 'assets/temple-street-entry.mp4');
+  assert.equal(f.scenes.at(-1).poster, 'assets/temple-street-entry.jpg');
+  assert.equal(f.node('entry-voice').src, 'assets/temple-street-entry-voice.m4a');
   assert.equal(f.scenes.at(-1).preserveFrame, true);
-  assert.equal(f.node('beat-caption-text').textContent, '推開木門，茶室仲亮住燈。');
+  assert.equal(f.scenes.at(-1).playbackRate, 1);
+  assert.equal(f.node('beat-caption-text').textContent, f.TEAROOM_ENTRY_BEATS[0].caption);
 
   f.callbacks().onBeat({ id: 'entry', beat: f.TEAROOM_ENTRY_BEATS[1] });
-  assert.equal(f.node('beat-caption-text').textContent, '窗外雨未停，入面茶仲暖。');
+  assert.equal(f.node('beat-caption-text').textContent, f.TEAROOM_ENTRY_BEATS[1].caption);
   f.callbacks().onBeat({ id: 'entry', beat: f.TEAROOM_ENTRY_BEATS[2] });
-  assert.equal(f.node('beat-caption-text').textContent, '茶斟好啦，請坐。');
+  assert.equal(f.node('beat-caption-text').textContent, f.TEAROOM_ENTRY_BEATS[2].caption);
+  f.callbacks().onBeat({ id: 'entry', beat: f.TEAROOM_ENTRY_BEATS[3] });
+  assert.equal(f.node('beat-caption-text').textContent, f.TEAROOM_ENTRY_BEATS[3].caption);
+  f.callbacks().onBeat({ id: 'entry', beat: f.TEAROOM_ENTRY_BEATS[4] });
+  assert.equal(f.node('beat-caption-text').textContent, '');
 
   f.callbacks().onComplete({ id: 'entry', reason: 'ended' });
   const deskScene = f.scenes.at(-1);
@@ -123,7 +142,7 @@ test('three-video tearoom visit runs door idle -> walk-in with 3 subtitles -> fr
   assert.equal(f.node('consult').open, true);
 
   const sceneCount = f.scenes.length;
-  for (const phase of ['intro-reply', 'interaction', 'career-setup']) {
+  for (const phase of ['rpg-topic', 'rpg-situation', 'rpg-followup', 'rpg-bridge', 'career-setup']) {
     f.node('consult-body').scrollTop = 320;
     f.paint('<h2 id="dialog-title">下一步</h2>', phase);
     assert.equal(f.node('consult-body').scrollTop, 0);
@@ -135,7 +154,18 @@ test('three-video tearoom visit runs door idle -> walk-in with 3 subtitles -> fr
   assert.equal(f.count().pauses, pausesBefore + 1);
   const playsBefore = f.count().plays;
   f.events.visibilitychange();
-  assert.equal(f.count().plays, playsBefore, 'ritual stays paused on visibilitychange');
+  assert.equal(f.count().plays, playsBefore, 'non-cinema ritual stays paused on visibilitychange');
+
+  f.paint('<section id="ritual-stage"><h2 id="dialog-title">起卦</h2></section>', 'career-ritual');
+  const ritualScene = f.scenes.at(-1);
+  assert.equal(ritualScene.id, 'ritual');
+  assert.equal(ritualScene.src, 'assets/tea-ritual-ink.mp4');
+  assert.equal(ritualScene.loop, false);
+  assert.equal(ritualScene.preserveFrame, true);
+  assert.equal(f.node('consult').dataset.ritual, 'cinema');
+  const cinemaPlays = f.count().plays;
+  f.events.visibilitychange();
+  assert.equal(f.count().plays, cinemaPlays + 1, 'cinema ritual resumes playback on visibilitychange');
 
   f.pick('田宅');
   f.deliver({
@@ -206,11 +236,12 @@ test('page and styles preserve strict CSP hygiene, focus rules, soft fade-out an
   assert.doesNotMatch(html, /\sstyle=|\son[a-z]+=/i);
   assert.doesNotMatch(html, /@@(?:ARRIVAL|ENTRY|LOBBY|DOOR|TEA_WINDOW)@@|先見佛龕/);
   assert.match(html, /id="scene-poster"[^>]*width="720" height="1280"/);
-  for (const marker of ['@@TEA_DOOR_VIDEO@@', '@@TEA_ENTRY_VIDEO@@', '@@TEA_SEAT_VIDEO@@', '@@TEA_DOOR@@', '@@TEA_SEAT@@', '@@DESK@@', '@@SHARE_PORTRAIT@@', '@@BOOK_ART@@']) {
+  for (const marker of ['@@TEA_DOOR_VIDEO@@', '@@TEA_ENTRY_VIDEO@@', '@@TEA_ENTRY_POSTER@@', '@@TEA_ENTRY_AUDIO@@', '@@TEA_SEAT_VIDEO@@', '@@TEA_RITUAL_VIDEO@@', '@@TEA_DOOR@@', '@@TEA_SEAT@@', '@@DESK@@', '@@SHARE_PORTRAIT@@', '@@BOOK_ART@@']) {
     assert.ok(html.includes(marker), 'missing ' + marker);
   }
   assert.match(visitCss, /\.art-hold\{[^}]*transition:opacity \.3s ease-out\}/);
   assert.match(visitCss, /\.art-hold\.is-fading\{opacity:0\}/);
+  assert.match(visitCss, /#consult\[data-phase="career-ritual"\]:not\(\[data-ritual="cinema"\]\) \.desk-art\{display:none\}/);
   const setupBodyRule = visitCss.match(/#consult\[data-phase="career-setup"\] \.consult-body\{[^}]*\}/)?.[0] || '';
   assert.match(setupBodyRule, /max-height:58dvh/);
   assert.match(setupBodyRule, /linear-gradient\(to bottom,rgba\(13,18,17,0\) 0%/);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { attachSceneSequence, beatForTime, TEAROOM_ENTRY_BEATS } from './motion.mjs';
+import { attachSceneSequence, beatForTime, TEAROOM_ENTRY_BEATS, TEAROOM_ENTRY_PLAYBACK_RATE } from './motion.mjs';
 
 class TrackedTarget extends EventTarget {
   handlers = new Map();
@@ -114,7 +114,7 @@ function finish(video) {
   video.fire('pause'); video.fire('ended');
 }
 
-test('fixture: three-video tearoom sequence preserves frame across door -> entry -> seat switches and syncs 3-segment subtitles', async () => {
+test('fixture: three-video tearoom sequence preserves frame across door -> entry -> seat switches, slows entry playbackRate, and syncs 4-segment inner monologue', async () => {
   const { video, poster, states, completions, beats, frameHold, player } = fixture(false, true);
   // 1. Threshold idle loop
   player.setScene({ id: 'home', src: 'tea-door-idle.mp4', poster: 'tea-door.jpg', loop: true });
@@ -122,18 +122,22 @@ test('fixture: three-video tearoom sequence preserves frame across door -> entry
   assert.equal(video.muted, true);
   assert.equal(video.playsInline, true);
   assert.equal(video.preload, 'none');
+  assert.equal(video.playbackRate, 1);
   assert.equal(await player.play(), true);
   assert.equal(video.loop, true);
   assert.equal(video.hidden, false);
 
-  // 2. Click enter -> capture door frame -> play 8.04s walk-in with 3-segment captions
-  player.setScene({ id: 'entry', src: 'tea-entry-walkin.mp4', poster: 'tea-door.jpg', loop: false, preserveFrame: true, beats: TEAROOM_ENTRY_BEATS });
+  // 2. Click enter -> capture door frame -> play 24.00s pure Temple Street walk-in with 4-segment voice-synced subtitles
+  player.setScene({ id: 'entry', src: 'tea-entry-walkin.mp4', poster: 'tea-door.jpg', loop: false, preserveFrame: true, playbackRate: TEAROOM_ENTRY_PLAYBACK_RATE, beats: TEAROOM_ENTRY_BEATS });
+  assert.equal(video.playbackRate, TEAROOM_ENTRY_PLAYBACK_RATE);
+  assert.equal(video.defaultPlaybackRate, TEAROOM_ENTRY_PLAYBACK_RATE);
   assert.equal(frameHold.hidden, false);
   assert.equal(frameHold.draws, 1);
-  assert.equal(beats.at(-1).beat.id, 'beat1');
-  assert.equal(beats.at(-1).beat.caption, '推開木門，茶室仲亮住燈。');
+  assert.equal(beats.at(-1).beat.id, 'beat0');
+  assert.equal(beats.at(-1).beat.caption, '');
 
   await player.play();
+  assert.equal(video.playbackRate, TEAROOM_ENTRY_PLAYBACK_RATE);
   assert.equal(frameHold.hidden, false, 'hold stays until new video paints its first frame');
   assert.equal(frameHold.classList.contains('is-fading'), false);
   video.presentFrame();
@@ -147,22 +151,34 @@ test('fixture: three-video tearoom sequence preserves frame across door -> entry
   assert.equal(frameHold.classList.contains('is-fading'), false);
   assert.equal(frameHold.count(), 0);
 
-  // Timeupdate advances subtitles at 2.4s and 5.2s without duplicate emissions
-  video.currentTime = 1.2; video.fire('timeupdate');
+  // Timeupdate advances v027-v2 antique-office monologue at exact voice-synced timestamps and clears cleanly in gaps & at 29.947s
+  video.currentTime = 0.2; video.fire('timeupdate');
   assert.equal(beats.length, 1);
-  video.currentTime = 2.4; video.fire('timeupdate');
+  video.currentTime = 0.4; video.fire('timeupdate');
+  assert.equal(beats.at(-1).beat.id, 'beat1');
+  assert.equal(beats.at(-1).beat.caption, TEAROOM_ENTRY_BEATS[0].caption);
+  video.currentTime = 8.066; video.fire('timeupdate');
+  assert.equal(beats.at(-1).beat.id, 'beat1-gap');
+  assert.equal(beats.at(-1).beat.caption, '');
+  video.currentTime = 8.8; video.fire('timeupdate');
   assert.equal(beats.at(-1).beat.id, 'beat2');
-  assert.equal(beats.at(-1).beat.caption, '窗外雨未停，入面茶仲暖。');
-  video.currentTime = 3.8; video.fire('timeupdate');
-  assert.equal(beats.length, 2);
-  video.currentTime = 5.2; video.fire('timeupdate');
+  assert.equal(beats.at(-1).beat.caption, TEAROOM_ENTRY_BEATS[1].caption);
+  video.currentTime = 15.9; video.fire('timeupdate');
   assert.equal(beats.at(-1).beat.id, 'beat3');
-  assert.equal(beats.at(-1).beat.caption, '茶斟好啦，請坐。');
+  assert.equal(beats.at(-1).beat.caption, TEAROOM_ENTRY_BEATS[2].caption);
+  video.currentTime = 24.25; video.fire('timeupdate');
+  assert.equal(beats.at(-1).beat.id, 'beat4');
+  assert.equal(beats.at(-1).beat.caption, TEAROOM_ENTRY_BEATS[3].caption);
+  video.currentTime = 29.947; video.fire('timeupdate');
+  assert.equal(beats.at(-1).beat.id, 'beat5');
+  assert.equal(beats.at(-1).beat.caption, '');
 
-  // 3. Natural end -> capture final frame -> seamless soft-fade switch to seat idle loop
+  // 3. Natural end -> capture final frame -> seamless soft-fade switch to seat idle loop (playbackRate resets to 1)
   finish(video); video.fire('ended');
   assert.deepEqual(completions, [{ id: 'entry', reason: 'ended' }]);
   player.setScene({ id: 'desk', src: 'tea-seat-idle.mp4', poster: 'tea-seat.jpg', loop: true, preserveFrame: true });
+  assert.equal(video.playbackRate, 1);
+  assert.equal(video.defaultPlaybackRate, 1);
   assert.equal(frameHold.hidden, false);
   assert.equal(frameHold.classList.contains('is-fading'), false);
   assert.equal(frameHold.draws, 2);
@@ -357,13 +373,27 @@ test('fixture: unavailable canvas context and fallback rAF reveal work safely; r
   assert.equal(next.setScene(clip('later')), false);
 });
 
-test('beatForTime resolves exact boundaries for 3-segment walk-in subtitles', () => {
-  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 0).id, 'beat1');
-  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 2.39).id, 'beat1');
-  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 2.4).id, 'beat2');
-  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 5.19).id, 'beat2');
-  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 5.2).id, 'beat3');
-  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 8.04).id, 'beat3');
+test('beatForTime resolves exact boundaries for v027-v2 antique-office monologue and validates playbackRate', () => {
+  assert.equal(TEAROOM_ENTRY_PLAYBACK_RATE, 1);
+  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 0).id, 'beat0');
+  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 0.39).id, 'beat0');
+  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 0.4).id, 'beat1');
+  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 8.065).id, 'beat1');
+  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 8.066).id, 'beat1-gap');
+  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 8.79).id, 'beat1-gap');
+  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 8.8).id, 'beat2');
+  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 15.166).id, 'beat2');
+  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 15.167).id, 'beat2-gap');
+  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 15.9).id, 'beat3');
+  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 23.533).id, 'beat3');
+  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 23.534).id, 'beat3-gap');
+  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 24.25).id, 'beat4');
+  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 29.946).id, 'beat4');
+  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 29.947).id, 'beat5');
+  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 35.8).id, 'beat5');
+  const { player } = fixture(false, false);
+  assert.throws(() => player.setScene({ id: 'bad', src: 'tea-entry-walkin.mp4', poster: 'tea-door.jpg', loop: false, playbackRate: 0 }), TypeError);
+  assert.throws(() => player.setScene({ id: 'bad2', src: 'tea-entry-walkin.mp4', poster: 'tea-door.jpg', loop: false, playbackRate: 5 }), TypeError);
 });
 
 test('source boundary: no form, chart, router, storage, polling, DOM creation or data/blob URLs', () => {

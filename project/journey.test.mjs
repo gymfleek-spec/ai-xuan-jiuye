@@ -37,7 +37,15 @@ function fixture(reduce=false,openBook) {
   const date = () => { type('year','2000'); type('month','8'); type('day','16'); submit('ziwei-date-form'); };
   const options = (precision = 'exact') => { type('precision',precision); if (precision === 'exact') type('time','03:30'); type('gender','female'); submit('ziwei-options-form'); };
   const field=id=>globalThis.document.getElementById('ziwei-'+id);
-  const start=(palace='官祿')=>{dialog.open=true;open(false);click('intro-reply',{reply:'mind'});click('intro-next');click('focus',{palace});};
+  const start=(palace='官祿')=>{
+    dialog.open=true; open(false);
+    const sMap = { 官祿: ['career_fit','career_change'], 田宅: ['family_friction','family_boundary'], 夫妻: ['love_stuck','love_letgo'], 財帛: ['wealth_save','wealth_risk'], 命宮: ['life_crossroad','life_direction'] };
+    const [sit, fol] = sMap[palace] || sMap['官祿'];
+    click('rpg-topic',{palace});
+    click('rpg-situation',{situation:sit});
+    click('rpg-followup',{followup:fol});
+    click('rpg-start-cast');
+  };
   const alias=(value='小晴')=>{field('alias').value=value;submit('career-alias-form');};
   const born=(day='1995-08-15',time='09:30',gender='male')=>{for(const [k,v] of [['date',day],['time',time],['gender',gender]])field(k).value=v;submit('career-birth-form');};
   const ask=(value='幾樣工作同時要交，點排先後？')=>{field('question').value=value;submit('career-question-form');};
@@ -52,62 +60,49 @@ function fixture(reduce=false,openBook) {
 
 test('the desk waits for the film; a blocked click cannot choose a topic', () => {
   const f=fixture(); try {
-    f.open(false); f.content.inert=true; f.click('intro-reply',{reply:'mind'});
-    assert.equal(f.phase,'entrance'); f.content.inert=false; f.click('intro-reply',{reply:'invalid'});
-    assert.equal(f.phase,'entrance'); f.click('intro-reply',{reply:'mind'});
-    assert.equal(f.phase,'intro-reply'); f.click('intro-next');
-    assert.equal(f.phase,'interaction');
+    f.open(false); f.content.inert=true; f.click('rpg-topic',{palace:'官祿'});
+    assert.equal(f.phase,'rpg-topic'); f.content.inert=false; f.click('rpg-topic',{palace:'invalid'});
+    assert.equal(f.phase,'rpg-topic'); f.click('rpg-topic',{palace:'官祿'});
+    assert.equal(f.phase,'rpg-situation');
   } finally { f.restore(); }
 });
-test('integrated tea room: three-round tearoom dialogue branches and intro-skip open five labelled topic buttons', () => {
+test('integrated tea room: v0.24.0 comic speech bubble RPG dialogue replaces old cards and hands off to showAlias', () => {
   const f=fixture(); try {
-    for (const [reply,foxCopy,xuanCopy,nextCopy] of [
-      ['mind','當呢度係深夜飲茶傾偈嘅地方。心口壓住邊件事，慢慢擺上枱面。','先講清楚，睇盤係陪你睇清選擇，唔係幫你拍板。','好，我想拆開睇吓'],
-      ['first','我係九爺，隔離係玄。嚟呢度似飲夜茶傾人生，唔會講啲嚇人說話。','我哋用紫微盤對照日常。睇盤只係陪你睇清選擇，唔會幫你拍板。','聽落幾好，試吓先']
-    ]) {
-      f.open(false);
-      assert.equal(f.phase,'entrance');
-      assert.match(f.html,/出面咁大雨，飲杯熱茶定吓神先/);
-      assert.match(f.html,/有啲心事，想搵人拆吓/);
-      assert.match(f.html,/第一次嚟，想了解吓/);
-      assert.match(f.html,/data-ziwei="intro-skip"/);
-      assert.doesNotMatch(f.html,/look-altar|望吓周圍先|aria-pressed="true"|<form|style=|on\w+=/);
-      f.click('intro-reply',{reply});
-      assert.equal(f.phase,'intro-reply');
-      assert.ok(f.html.includes(foxCopy));
-      assert.ok(f.html.includes(xuanCopy));
-      assert.ok(f.html.includes(nextCopy));
-      assert.match(f.html,/data-ziwei="intro-skip"/);
-      f.click('intro-next');
-      assert.equal(f.phase,'interaction');
-      assert.match(f.html,/玄・輕輕合上摺扇/);
-      assert.match(f.html,/茶仲熱，唔使一次過問晒/);
-      assert.match(f.html,/今晚最想先拆邊一件事？/);
-      const cards = [...f.html.matchAll(/<button[^>]*class="topic-card" type="button" data-ziwei="focus" data-palace="([^"]+)" aria-label="([^"]+)" aria-describedby="([^"]+)"/g)];
-      assert.deepEqual(cards.map(m=>m.slice(1)), [
-        ['官祿','事業，官祿宮','topic-hint-官祿'], ['夫妻','愛情，夫妻宮','topic-hint-夫妻'],
-        ['田宅','家庭，田宅宮','topic-hint-田宅'], ['財帛','財運，財帛宮','topic-hint-財帛'],
-        ['命宮','未來方向，命宮','topic-hint-命宮']
-      ]);
-      assert.doesNotMatch(f.html,/aria-pressed|tabindex=/);
-      for (const [,palace,,hint] of cards) assert.match(f.html,new RegExp('id="'+hint+'"[^>]*>[^<]+・[^<]+'));
-      f.click('focus',{palace:'官祿'}); assert.equal(f.phase,'career-setup');assert.match(f.html,/點稱呼你好/);
-      f.click('choose-focus'); assert.equal(f.phase,'interaction');
-    }
-    // Skip from Round 1 straight to 5 topic cards
-    f.open(false); assert.equal(f.phase,'entrance');
-    f.click('intro-skip'); assert.equal(f.phase,'interaction');
-    assert.match(f.html,/今晚最想先拆邊一件事？/);
-    // Skip from Round 2 straight to 5 topic cards
-    f.open(false); f.click('intro-reply',{reply:'first'}); assert.equal(f.phase,'intro-reply');
-    f.click('intro-skip'); assert.equal(f.phase,'interaction');
-    assert.equal(f.phases.filter(v=>v==='entrance').length,4);
+    f.open(false);
+    assert.equal(f.phase,'rpg-topic');
+    assert.match(f.html,/夜啦，出面咁大風雨，先飲杯熱茶。/);
+    assert.match(f.html,/心入面壓住邊件事？先揀一樣睇清。/);
+    assert.match(f.html,/唔使講晒，揀最瞓唔著嗰件先。/);
+    assert.match(f.html,/comic-bubble--xuan/);
+    assert.match(f.html,/comic-bubble--jiuye/);
+    assert.doesNotMatch(f.html,/rpg-card|茶室開場 1 \/ 3|出面咁大雨，飲杯熱茶定吓神先|今晚最想先拆邊一件事？|look-altar|<form|style=|on\w+=/);
+    const pills = [...f.html.matchAll(/<button[^>]*class="rpg-pill" type="button" data-ziwei="rpg-topic" data-palace="([^"]+)" data-topic-id="([^"]+)"/g)];
+    assert.deepEqual(pills.map(m=>m.slice(1)), [
+      ['官祿','career'], ['田宅','family'], ['夫妻','love'], ['財帛','wealth'], ['命宮','life']
+    ]);
+    f.click('rpg-topic',{palace:'官祿',topicId:'career'});
+    assert.equal(f.phase,'rpg-situation');
+    assert.match(f.html,/而家間公司，唔知仲啱唔啱自己/);
+    f.click('rpg-situation',{situation:'career_fit'});
+    assert.equal(f.phase,'rpg-followup');
+    assert.match(f.html,/最消耗人唔係辛苦，係唔知值唔值得再撐。/);
+    assert.match(f.html,/好想轉變，但驚揀錯越行越差/);
+    f.click('rpg-followup',{followup:'career_change'});
+    assert.equal(f.phase,'rpg-bridge');
+    assert.match(f.html,/唔係唔夠努力，係時運未夾。不如起卦睇勢？/);
+    assert.match(f.html,/留稱呼同時辰，睇清官祿底牌！/);
+    assert.match(f.html,/好，請玄起卦/);
+    f.click('rpg-start-cast');
+    assert.equal(f.phase,'career-setup');
+    assert.match(f.html,/點稱呼你好/);
+    f.click('choose-focus');
+    assert.equal(f.phase,'rpg-topic');
   } finally { f.restore(); }
 });
 test('each topic opens its actual palace and twelve houses from a fictitious chart', () => {
   for(const [palace, label] of [['官祿','事業'],['夫妻','愛情'],['田宅','家庭'],['財帛','財運'],['命宮','未來方向']]) {
     const f=fixture();try{
-      f.open(false);f.click('intro-skip');f.click('focus',{palace});assert.ok(f.html.includes(label));
+      f.start(palace);assert.ok(f.html.includes(label));
       assert.match(f.html,/點稱呼你好/); f.alias();f.born();f.ask('');
       assert.equal(f.phase,'career-ritual');f.endRitual();assert.equal(f.phase,'career-comic');
       assert.ok(f.html.includes('免費'+label+'手記'));
@@ -705,7 +700,7 @@ test('no sales invitation in the existing safety, consent or financial-risk rout
  }
 });
 
-test('integrated tea room opens the same chart after its 1.2-second ritual',()=>{
+test('integrated tea room opens the same chart after its 8.1-second cinema ritual',()=>{
   const received=[];const f=fixture(false,visit=>received.push(visit));
   try {
     for(const [time,branch,borrow] of [['19:30','午',true],['09:30','亥',false]]){
@@ -713,9 +708,9 @@ test('integrated tea room opens the same chart after its 1.2-second ritual',()=>
       const n=received.length;assert.equal(f.phase,'career-ritual');
       assert.doesNotMatch(f.html,/六格/);
       assert.match(f.nodes['ritual-seal'].textContent,/命盤已成/);
-      assert.equal(f.timer().delay,1200);assert.equal(n,received.length);
-      assert.match(f.nodes['ritual-birth'].textContent,/按你填嘅生辰校盤/);
-      assert.doesNotMatch(f.nodes['ritual-birth'].textContent,/1995|真太陽時/);
+      assert.equal(f.timer().delay,8100);assert.equal(n,received.length);
+      assert.match(f.nodes['ritual-lead'].textContent,/校準生辰星位/);
+      assert.doesNotMatch(f.nodes['ritual-lead'].textContent,/1995|真太陽時/);
       f.tick();assert.equal(received.length,n+1);const v=received.at(-1);
       const r=v.chart.palaces.find(p=>p.name==='財帛');
       assert.equal(r.earthlyBranch,branch);assert.equal(!r.majorStars.some(s=>s.type==='major'),borrow);
@@ -831,5 +826,57 @@ test('integrated tea room: optional place and relationship fields stay local, do
     assert.equal(f.field('place').value, '');
     f.born('1995-08-15', '09:30', 'male');
     assert.equal(f.field('relationship').value, '');
+  } finally { f.restore(); }
+});
+
+test('integrated tea room: v0.22.0 cinema ritual shows real-chart 3 Chinese phrases, supports skip-ritual, and bypasses on safety-gated questions', () => {
+  let shown = null;
+  const f = fixture(false, v => { shown = v; });
+  try {
+    f.start('官祿');
+    f.alias('阿澄');
+    f.born('1995-08-15', '09:30', 'male');
+    f.ask('點樣同上司傾升職？');
+    assert.equal(f.phase, 'career-ritual');
+    assert.match(f.html, /id="ritual-stage"[^>]*data-ritual-cinema/);
+    assert.match(f.html, /data-ziwei="skip-ritual"/);
+    assert.match(f.nodes['ritual-lead'].textContent, /阿澄/);
+    assert.match(f.nodes['ritual-line-1'].textContent, /土五局|水二局|木三局|金四局|火六局/);
+    assert.match(f.nodes['ritual-line-2'].textContent, /官祿宮見武曲/);
+    assert.match(f.nodes['ritual-line-3'].textContent, /邊步先值得用力/);
+    assert.equal(f.timer().delay, 8100);
+    // Skip button opens the book immediately without waiting 8.1s
+    f.click('skip-ritual');
+    assert.ok(shown, 'skip-ritual opens book immediately');
+    assert.equal(shown.alias, '阿澄');
+    assert.equal(shown.offer, true);
+    assert.equal(f.timers.size, 0, 'skip-ritual clears pending auto-reveal timer');
+
+    // Different birth chart produces different line 2 stars, and auto-reveal works on timer tick
+    shown = null;
+    f.close();
+    f.start('夫妻');
+    f.alias('小晴');
+    f.born('2000-08-16', '03:30', 'female');
+    f.ask('');
+    assert.equal(f.phase, 'career-ritual');
+    assert.match(f.nodes['ritual-line-2'].textContent, /夫妻宮見/);
+    assert.doesNotMatch(f.nodes['ritual-line-2'].textContent, /官祿宮/);
+    assert.equal(f.timer().delay, 8100);
+    f.tick();
+    assert.ok(shown);
+    assert.equal(shown.subject, '愛情');
+
+    // Safety-gated question bypasses cinema ritual immediately even when motion is allowed
+    shown = null;
+    f.close();
+    f.start('財帛');
+    f.alias('小晴');
+    f.born('1995-08-15', '09:30', 'male');
+    f.ask('想買邊隻股票？');
+    assert.doesNotMatch(f.html, /data-ritual-cinema/);
+    assert.equal(f.timer().delay, 0);
+    f.tick();
+    assert.equal(shown.offer, false);
   } finally { f.restore(); }
 });

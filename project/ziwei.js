@@ -1,5 +1,6 @@
 import { getBirthDateError } from './content.js?v=0.13.0';
 import { READING_TOPICS, BRANCHES, HOUSE_GUIDES, OPPOSITE, palaceTitle, readingFact, getPalaceReading, getZiweiError, calculateZiwei } from './scroll/chart.mjs';
+import { RPG_DIALOGUE, getRpgTopic, getRpgSituation, getRpgFollowUp } from './scroll/rpg-dialogue.mjs';
 export { getPalaceReading, getZiweiError, calculateZiwei, ZIWEI_RULES } from './scroll/chart.mjs';
 
 // Questions choose a conversation, never the palace or its stars.
@@ -419,6 +420,7 @@ export function attachZiwei(dialog, content, paint, openBook) {
   const selectedTopic = topics => topics.includes(chosenTopic) ? chosenTopic : topics.length === 1 ? topics[0] : '';
   const familyScenes = topic => topic === '家務分擔' && selfManagedChores(question) ? ownChoreScenes : topic === '約家人見面' ? visitScenes : null;
   let input = emptyInput(), chart = null, reviewed = null, active = false, focusPalace = '';
+  let rpgTopicId = '', rpgSituationId = '', rpgFollowUpId = '';
   const action = (label, name, kind = 'primary', palace) => `<button class="button ${kind}" type="button" data-ziwei="${name}"${palace ? ` data-palace="${palace}"` : ''}>${label}</button>`;
   const label = '';
   const rules = '<details class="ziwei-rules"><summary>排盤方式</summary><p>採用西曆及出生地當地鐘錶時間，不校正夏令時間或真太陽時。23:00起按翌日排盤；閏月初一至十五按前月，十六日起按後月。按本命四化與當期運限，整理2026–2028嘅節奏。</p></details>';
@@ -434,44 +436,63 @@ export function attachZiwei(dialog, content, paint, openBook) {
     document.getElementById('ziwei-error').textContent = error.message;
     if (field) { field.setAttribute('aria-invalid', 'true'); field.focus(); }
   }
-  const INTRO_BRANCHES = {
-    mind: {
-      foxSpeaker: '九爺・挨近茶几',
-      foxLine: '當呢度係深夜飲茶傾偈嘅地方。心口壓住邊件事，慢慢擺上枱面。',
-      xuanSpeaker: '玄・語氣平穩',
-      xuanLine: '先講清楚，睇盤係陪你睇清選擇，唔係幫你拍板。',
-      nextLabel: '好，我想拆開睇吓'
-    },
-    first: {
-      foxSpeaker: '九爺・尾尖輕擺',
-      foxLine: '我係九爺，隔離係玄。嚟呢度似飲夜茶傾人生，唔會講啲嚇人說話。',
-      xuanSpeaker: '玄・微微點頭',
-      xuanLine: '我哋用紫微盤對照日常。睇盤只係陪你睇清選擇，唔會幫你拍板。',
-      nextLabel: '聽落幾好，試吓先'
-    }
-  };
-  function showEntrance() {
-    paint(`<div class="dialogue-card"><div class="speaker-row"><span class="speaker-tag">玄・輕搖摺扇</span><span class="round-step">茶室開場 1 / 3</span></div><h2 class="dialogue-line" id="dialog-title">出面咁大雨，飲杯熱茶定吓神先。嚟到九巷，唔使急住講。</h2><div class="reply-stack"><button class="reply-btn reply-btn--primary" type="button" data-ziwei="intro-reply" data-reply="mind"><span>有啲心事，想搵人拆吓。</span><span class="reply-arrow" aria-hidden="true">›</span></button><button class="reply-btn reply-btn--secondary" type="button" data-ziwei="intro-reply" data-reply="first"><span>第一次嚟，想了解吓。</span><span class="reply-arrow" aria-hidden="true">›</span></button></div><div class="dock-footer"><button class="ghost-link" type="button" data-ziwei="intro-skip" aria-label="跳過茶室開場對白，直接選擇今晚話題">跳過開場，直接揀話題</button></div></div>`, 'entrance');
+  function comicBubble({ speaker = 'xuan', tag = '', step = '', text: copy = '', order = 1, heading = false, tail = true, cont = false }) {
+    const isJiuye = speaker === 'jiuye';
+    const cls = ['comic-bubble', isJiuye ? 'comic-bubble--jiuye' : 'comic-bubble--xuan', `comic-bubble--${order}`];
+    if (tail) cls.push('comic-bubble--tail');
+    if (cont) cls.push('comic-bubble--cont');
+    const head = tag || step
+      ? `<div class="comic-head${isJiuye ? ' comic-head--right' : ''}">${tag ? `<span class="comic-tag${isJiuye ? ' comic-tag--jiuye' : ''}">${tag}</span>` : ''}${step ? `<span class="comic-step">${step}</span>` : ''}</div>`
+      : '';
+    const body = heading
+      ? `<h2 class="comic-text" id="dialog-title">${copy}</h2>`
+      : `<p class="comic-text">${copy}</p>`;
+    return `<div class="${cls.join(' ')}">${head}${body}</div>`;
   }
-  function showIntroFollowup(reply) {
-    const branch = Object.hasOwn(INTRO_BRANCHES, reply) ? INTRO_BRANCHES[reply] : null;
-    if (!branch) return;
-    paint(`<div class="dialogue-card"><div class="speaker-row"><h2 class="speaker-tag" id="dialog-title">九巷茶桌</h2><span class="round-step">茶室開場 2 / 3</span></div><div class="dialogue-duo"><div class="dialogue-beat dialogue-beat--fox"><span class="speaker-tag speaker-tag--fox">${branch.foxSpeaker}</span><p>${branch.foxLine}</p></div><div class="dialogue-beat"><span class="speaker-tag">${branch.xuanSpeaker}</span><p>${branch.xuanLine}</p></div></div><div class="reply-stack"><button class="reply-btn reply-btn--primary" type="button" data-ziwei="intro-next"><span>${branch.nextLabel}</span><span class="reply-arrow" aria-hidden="true">›</span></button></div><div class="dock-footer"><button class="ghost-link" type="button" data-ziwei="intro-skip" aria-label="跳過茶室開場對白，直接選擇今晚話題">跳過開場，直接揀話題</button></div></div>`, 'intro-reply');
+  function showRpgTopic() {
+    rpgTopicId = '';
+    rpgSituationId = '';
+    rpgFollowUpId = '';
+    focusPalace = '';
+    const [b1, b2] = RPG_DIALOGUE.intro.bubbles;
+    const pills = RPG_DIALOGUE.topics.map(t => `<button class="rpg-pill" type="button" data-ziwei="rpg-topic" data-palace="${t.focusPalace}" data-topic-id="${t.id}" aria-label="${t.label}，${palaceTitle(t.focusPalace)}">${t.label}</button>`).join('');
+    const stream = [
+      comicBubble({ speaker: 'xuan', tag: '玄', text: b1.text, order: 1, tail: true }),
+      comicBubble({ speaker: 'xuan', text: b2.text, order: 2, heading: true, tail: false, cont: true }),
+      comicBubble({ speaker: 'jiuye', tag: '九爺', text: RPG_DIALOGUE.intro.jiuye.text, order: 3, tail: true })
+    ].join('');
+    paint(`<div class="rpg-stage"><div class="comic-stream">${stream}</div><div class="rpg-topic-grid" role="group" aria-label="選擇想睇清嘅方向">${pills}</div></div>`, 'rpg-topic');
   }
-  function showChoice() {
-    const plaques = {
-      官祿: ['官','留低定轉彎'], 夫妻: ['夫','關係拉扯'], 田宅: ['田','界線與歸屬'],
-      財帛: ['財','籌碼與節奏'], 命宮: ['命','大運轉折']
-    };
-    const cards = Object.entries(READING_TOPICS).map(([palace, topic]) => {
-      const [seal, line] = plaques[palace], house = palaceTitle(palace);
-      return `<button class="topic-card" type="button" data-ziwei="focus" data-palace="${palace}" aria-label="${topic.label}，${house}" aria-describedby="topic-hint-${palace}">
-        <span class="seal-badge" aria-hidden="true">${seal}</span>
-        <span class="topic-copy"><span class="topic-meta"><strong>${topic.label}</strong><span class="topic-palace">${house}</span></span><span class="topic-hint" id="topic-hint-${palace}">${topic.hint}・${line}</span></span>
-        <span class="topic-arrow" aria-hidden="true">›</span>
-      </button>`;
-    }).join('');
-    paint(`<div class="dialogue-card"><header class="topic-heading"><div class="speaker-row"><p class="topic-eyebrow">玄・輕輕合上摺扇</p><span class="round-step">揀選話題 3 / 3</span></div><p class="topic-fox-lead">九爺：茶仲熱，唔使一次過問晒。先由最掛心嗰件事開始。</p><h2 id="dialog-title">今晚最想先拆邊一件事？</h2><p class="topic-guide">揀一個方向先起盤，其餘四個之後隨時可以再睇。</p></header><div class="desk-topics" role="group" aria-label="話題選擇">${cards}</div></div>`, 'interaction');
+  function showRpgSituation(topic) {
+    if (!topic) return;
+    rpgTopicId = topic.id;
+    rpgSituationId = '';
+    rpgFollowUpId = '';
+    focusPalace = topic.focusPalace;
+    const choices = topic.situations.map(s => `<button class="rpg-choice-btn" type="button" data-ziwei="rpg-situation" data-situation="${s.id}"><span class="rpg-cursor" aria-hidden="true">◆</span><span class="rpg-choice-text">${s.label}</span></button>`).join('');
+    const stream = comicBubble({ speaker: 'xuan', tag: `玄 · ${topic.label}`, step: '1 / 2', text: `講到${topic.label}，邊樣最貼近你？`, order: 1, heading: true, tail: true });
+    paint(`<div class="rpg-stage"><div class="comic-stream">${stream}</div><div class="rpg-choice-list" role="group" aria-label="${topic.label}常見處境">${choices}</div><div class="rpg-nav-row"><button class="rpg-back-link" type="button" data-ziwei="rpg-back">← 返去揀角度</button></div></div>`, 'rpg-situation');
+  }
+  function showRpgFollowUp(topic, situation) {
+    if (!topic || !situation) return;
+    rpgSituationId = situation.id;
+    rpgFollowUpId = '';
+    const choices = topic.followUps.map(f => `<button class="rpg-choice-btn" type="button" data-ziwei="rpg-followup" data-followup="${f.id}"><span class="rpg-cursor" aria-hidden="true">◆</span><span class="rpg-choice-text">${f.label}</span></button>`).join('');
+    const stream = [
+      comicBubble({ speaker: 'xuan', tag: `玄 · ${topic.label}`, step: '2 / 2', text: situation.empathyReply, order: 1, tail: true }),
+      comicBubble({ speaker: 'xuan', text: topic.followUpPrompt, order: 2, heading: true, tail: false, cont: true })
+    ].join('');
+    paint(`<div class="rpg-stage"><div class="comic-stream">${stream}</div><div class="rpg-choice-list" role="group" aria-label="${topic.label}內心抉擇">${choices}</div><div class="rpg-nav-row"><button class="rpg-back-link" type="button" data-ziwei="rpg-back">← 返去重揀處境</button></div></div>`, 'rpg-followup');
+  }
+  function showRpgBridge(topic, followUp) {
+    if (!topic || !followUp) return;
+    rpgFollowUpId = followUp.id;
+    const stream = [
+      comicBubble({ speaker: 'xuan', tag: `玄 · ${topic.label}`, text: followUp.reply, order: 1, tail: true }),
+      comicBubble({ speaker: 'xuan', text: topic.bridge.xuanBubble, order: 2, heading: true, tail: false, cont: true }),
+      comicBubble({ speaker: 'jiuye', tag: '九爺', text: topic.bridge.jiuyeBubble, order: 3, tail: true })
+    ].join('');
+    paint(`<div class="rpg-stage"><div class="comic-stream">${stream}</div><div class="rpg-cta-wrap"><button class="rpg-cta" type="button" data-ziwei="rpg-start-cast">${topic.bridge.ctaLabel}</button></div><div class="rpg-nav-row"><button class="rpg-back-link" type="button" data-ziwei="rpg-back">← 返去重揀諗法</button></div></div>`, 'rpg-bridge');
   }
   const get = id => document.getElementById(id);
   const formError = '<p id="ziwei-error" class="form-error" role="alert"></p>';
@@ -495,7 +516,56 @@ export function attachZiwei(dialog, content, paint, openBook) {
     get('ziwei-relationship').value = relationship;
     get('ziwei-question').value = question;
   }
+  const ELEMENT_PHRASES = Object.freeze({
+    水二局: '水二局 · 外靜內明，自有分寸。',
+    木三局: '木三局 · 重情向暖，步步生根。',
+    金四局: '金四局 · 骨裡有決斷，唔易動搖。',
+    土五局: '土五局 · 沉穩守局，厚積而後發。',
+    火六局: '火六局 · 眼光快人一步，敢破舊局。'
+  });
+  const JIUYE_RITUAL_LINES = Object.freeze({
+    官祿: '睇清邊步先值得用力。',
+    夫妻: '睇清邊段相處接得住你。',
+    田宅: '屋企同自己，可以留返空位。',
+    財帛: '先數清手上籌碼，再定去留。',
+    命宮: '唔急住揀，先睇清全局。'
+  });
+  let finishRitual = null;
   function startRitual(reading) {
+    clearTimeout(ritualTimer);
+    finishRitual = null;
+    const topics = topicsForVisit();
+    const offer = !skipAfterword(topics);
+    const reduce = Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    const deliverBook = () => {
+      const topic = topics.find(t => skipAfterword([t])) || selectedTopic(topics);
+      const entry = familyScenes(topic) === ownChoreScenes ? soloChores : notebook().prompts[topic] || notebook().general;
+      const reply = question && !topic ? '你提到嘅事，唔可以單憑張盤斷定。先由' + palaceTitle(focusPalace) + '嗰章對照你見過嘅情況。' : entry[1];
+      try { openBook({ chart, input, alias, question, subject: reading.label, reply, offer }); }
+      catch { showQuestion(); errorMessage({ field: 'question', message: '未能打開今次嘅命書。請核對資料再試。' }); }
+    };
+    if (openBook && offer && !reduce) {
+      const [first] = reading.opposite?.stars || reading.stars;
+      const line1 = ELEMENT_PHRASES[chart.fiveElementsClass] || (chart.fiveElementsClass + ' · 星氣漸聚，格局初現。');
+      const line2 = palaceTitle(reading.palace) + '見' + first.name + '，重「' + first.theme + '」。';
+      const line3 = JIUYE_RITUAL_LINES[reading.palace] || '唔急住揀，先睇清全局。';
+      paint(`<section class="ritual-stage" id="ritual-stage" data-ritual-cinema aria-label="玄與九爺起卦過渡"><h2 id="dialog-title" class="sr-only">玄與九爺為你起卦點星</h2><header class="ritual-top"><span class="ritual-badge">玄與九爺 · 紫微起卦</span><button class="ritual-skip" id="ritual-skip" type="button" data-ziwei="skip-ritual" aria-label="略過起卦動畫，直接打開命書">直接入卷 ›</button></header><div class="ritual-bottom"><p class="ritual-lead" id="ritual-lead" role="status"></p><ol class="ritual-phrases" id="ritual-phrases" aria-label="命盤簡略短語"><li class="ritual-phrase ritual-phrase--1"><span class="ritual-stamp" aria-hidden="true">命格</span><span class="ritual-text" id="ritual-line-1"></span></li><li class="ritual-phrase ritual-phrase--2"><span class="ritual-stamp" aria-hidden="true">關口</span><span class="ritual-text" id="ritual-line-2"></span></li><li class="ritual-phrase ritual-phrase--3"><span class="ritual-stamp" aria-hidden="true">九爺</span><span class="ritual-text" id="ritual-line-3"></span></li></ol><div class="ritual-seal-wrap"><span class="ritual-seal ritual-seal--cinnabar" id="ritual-seal">命盤已成 · 開卷</span></div></div></section>`, 'career-ritual');
+      get('ritual-lead').textContent = alias + ' · 玄收扇起卦，校準生辰星位……';
+      get('ritual-line-1').textContent = line1;
+      get('ritual-line-2').textContent = line2;
+      get('ritual-line-3').textContent = line3;
+      get('ritual-seal').textContent = '命盤已成 · 開卷';
+      const stageNode = get('ritual-stage');
+      const revealCinema = () => {
+        if (!dialog.open || get('ritual-stage') !== stageNode) return;
+        clearTimeout(ritualTimer);
+        finishRitual = null;
+        deliverBook();
+      };
+      finishRitual = revealCinema;
+      ritualTimer = setTimeout(revealCinema, 8100);
+      return;
+    }
     paint(`<p class="desk-speaker">${reading.label}　／　起盤</p><h2 id="dialog-title">為你點星</h2><section class="ritual-box" id="ritual-box"${openBook ? ' data-quick-ritual' : ''}><p class="ritual-name" id="ritual-name"></p><p id="ritual-birth" class="ritual-birth" role="status"></p><svg id="career-dial" viewBox="0 0 320 320" aria-hidden="true"></svg><span class="ritual-seal" id="ritual-seal"></span><p class="ritual-fact" id="ritual-fact"></p></section>${openBook ? '' : action('直接睇六格','read-comic','secondary')}`, 'career-ritual');
     get('ritual-name').textContent = alias + '嘅' + reading.label + '盤';
     get('ritual-birth').textContent = '玄正按你填嘅生辰校盤……';
@@ -503,20 +573,16 @@ export function attachZiwei(dialog, content, paint, openBook) {
     get('ritual-fact').textContent = openBook ? '先為你點亮'+reading.label+'嗰盞燈；坐穩，唔使急住有答案。' : readingFact(reading);
     const svg = get('career-dial');
     drawNotebookDial(svg, chart.palaces, reading);
-    clearTimeout(ritualTimer);
     const current = () => dialog.open && get('career-dial') === svg;
     const reveal = () => {
       if (!current()) return;
+      clearTimeout(ritualTimer);
+      finishRitual = null;
       if (!openBook) { showComic(); return; }
-      const topics=topicsForVisit(), topic=topics.find(t=>skipAfterword([t])) || selectedTopic(topics);
-      const entry=familyScenes(topic)===ownChoreScenes ? soloChores : notebook().prompts[topic] || notebook().general;
-      const reply=question && !topic ? '你提到嘅事，唔可以單憑張盤斷定。先由'+palaceTitle(focusPalace)+'嗰章對照你見過嘅情況。' : entry[1];
-      try { openBook({chart,input,alias,question,subject:reading.label,reply,offer:!skipAfterword(topics)}); }
-      catch { showQuestion(); errorMessage({field:'question',message:'未能打開今次嘅命書。請核對資料再試。'}); }
+      deliverBook();
     };
-    const reduce = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (openBook || reduce) {
-      ritualTimer = setTimeout(reveal, reduce ? 0 : 1200);
+      ritualTimer = setTimeout(reveal, 0);
       return;
     }
     const seal = get('ritual-seal');
@@ -777,10 +843,45 @@ ${order.map((palace,i) => {
     const trigger = event.target.closest('button[data-ziwei]');
     if (!active || !trigger || content.inert) return;
     const name = trigger.dataset.ziwei;
-    if (name === 'intro-reply' && Object.hasOwn(INTRO_BRANCHES, trigger.dataset.reply)) showIntroFollowup(trigger.dataset.reply);
-    if (name === 'intro-next' || name === 'intro-skip') showChoice();
-    if (name === 'choose-focus') { clearVisit(); showChoice(); }
-    if (name === 'focus' && Object.hasOwn(READING_TOPICS,trigger.dataset.palace)) { focusPalace=trigger.dataset.palace; showAlias(); }
+    if (name === 'rpg-topic') {
+      const topic = getRpgTopic(trigger.dataset.palace || trigger.dataset.topicId);
+      if (topic && Object.hasOwn(READING_TOPICS, topic.focusPalace)) showRpgSituation(topic);
+      return;
+    }
+    if (name === 'rpg-situation') {
+      const topic = getRpgTopic(rpgTopicId);
+      const situation = getRpgSituation(topic, trigger.dataset.situation);
+      if (topic && situation) showRpgFollowUp(topic, situation);
+      return;
+    }
+    if (name === 'rpg-followup') {
+      const topic = getRpgTopic(rpgTopicId);
+      const followUp = getRpgFollowUp(topic, trigger.dataset.followup);
+      if (topic && followUp) showRpgBridge(topic, followUp);
+      return;
+    }
+    if (name === 'rpg-back') {
+      const topic = getRpgTopic(rpgTopicId);
+      if (rpgFollowUpId && topic) {
+        const situation = getRpgSituation(topic, rpgSituationId);
+        if (situation) showRpgFollowUp(topic, situation);
+        else showRpgSituation(topic);
+      } else if (rpgSituationId && topic) {
+        showRpgSituation(topic);
+      } else {
+        showRpgTopic();
+      }
+      return;
+    }
+    if (name === 'rpg-start-cast') {
+      const topic = getRpgTopic(rpgTopicId);
+      if (topic && Object.hasOwn(READING_TOPICS, topic.focusPalace)) {
+        focusPalace = topic.focusPalace;
+        showAlias();
+      }
+      return;
+    }
+    if (name === 'choose-focus') { clearVisit(); showRpgTopic(); }
     if (notebook()) {
       if (name === 'edit-alias') showAlias();
       if (name === 'career-birth') {
@@ -800,9 +901,10 @@ ${order.map((palace,i) => {
       if (name === 'edit-question') { showQuestion(); get('ziwei-question').focus(); }
       if (name === 'ask-again') { question=''; showQuestion(); }
       if (name === 'read-comic') showComic();
+      if (name === 'skip-ritual' && finishRitual) { finishRitual(); return; }
     }
     if (!notebook() && (name === 'skip' || name === 'edit-date')) showDate();
-    if (name === 'back-intro') { clearVisit(); showChoice(); }
+    if (name === 'back-intro') { clearVisit(); showRpgTopic(); }
     if (name === 'edit-options' && !notebook()) showOptions();
     if (name === 'palace' && chart?.status === 'ready') showPalace(trigger.dataset.palace);
     if (chart?.status==='ready' && reviewed===JSON.stringify(input)) {
@@ -824,7 +926,7 @@ ${order.map((palace,i) => {
       catch { chart = null; document.getElementById('ziwei-error').textContent = '未能建立命盤。請核對資料或重新載入後再試；未有排盤結果。'; }
     }
   });
-  function clearVisit() { clearTimeout(ritualTimer); alias=question=relationship=chosenTopic=activeHouse=lastAction=''; cardFromChart=false; input=emptyInput(); focusPalace=''; chart=reviewed=null; }
+  function clearVisit() { clearTimeout(ritualTimer); finishRitual=null; alias=question=relationship=chosenTopic=activeHouse=lastAction=''; cardFromChart=false; input=emptyInput(); focusPalace=''; rpgTopicId=rpgSituationId=rpgFollowUpId=''; chart=reviewed=null; }
   dialog.addEventListener('close', () => { if (!dialog.open) { clearVisit(); active=false; } });
-  return skipIntro => { clearVisit(); active=true; if (skipIntro) showDate(); else showEntrance(); };
+  return skipIntro => { clearVisit(); active=true; if (skipIntro) showDate(); else showRpgTopic(); };
 }
