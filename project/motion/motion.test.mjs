@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { attachSceneSequence, beatForTime, TEAROOM_ENTRY_BEATS, TEAROOM_ENTRY_PLAYBACK_RATE } from './motion.mjs';
+import { attachSceneSequence, beatForTime, TEAROOM_ENTRY_BEATS, TEAROOM_ENTRY_PLAYBACK_RATE, TEAROOM_IDLE_ANNOUNCE, TEAROOM_ENTRY_ANNOUNCE } from './motion.mjs';
 
 class TrackedTarget extends EventTarget {
   handlers = new Map();
@@ -36,6 +36,7 @@ class FakeVideo extends TrackedTarget {
   constructor(document) { super(); this.ownerDocument = document; }
   get src() { return this.attributes.get('src') || ''; }
   set src(value) { this.attributes.set('src', new URL(value, this.ownerDocument.baseURI).href); }
+  setAttribute(name, value) { this.attributes.set(name, String(value)); }
   getAttribute(name) { return this.attributes.get(name) ?? null; }
   removeAttribute(name) { this.attributes.delete(name); }
   load() {
@@ -114,83 +115,93 @@ function finish(video) {
   video.fire('pause'); video.fire('ended');
 }
 
-test('fixture: three-video tearoom sequence preserves frame across door -> entry -> seat switches, slows entry playbackRate, and syncs 4-segment inner monologue', async () => {
+test('fixture: scene sequence preserves frame across video switches, controls dynamic muted audio and supports optional beat callbacks', async () => {
   const { video, poster, states, completions, beats, frameHold, player } = fixture(false, true);
-  // 1. Threshold idle loop
-  player.setScene({ id: 'home', src: 'tea-door-idle.mp4', poster: 'tea-door.jpg', loop: true });
+  const sampleBeats = [
+    { id: 'beat1', from: 0.4, to: 8.066, caption: '第一句', announce: '第一幕' },
+    { id: 'beat2', from: 8.8, to: 15.167, caption: '第二句', announce: '第二幕' },
+    { id: 'beat3', from: 15.9, caption: '', announce: '尾聲' }
+  ];
+  // 1. Static cover poster scene (no video src, stays muted, never traps frameHold)
+  player.setScene({ id: 'home', src: null, poster: 'cover-tea-invite.jpg', loop: false, preserveFrame: true, muted: true });
   assert.equal(video.autoplay, false);
   assert.equal(video.muted, true);
+  assert.equal(video.defaultMuted, true);
   assert.equal(video.playsInline, true);
   assert.equal(video.preload, 'none');
   assert.equal(video.playbackRate, 1);
-  assert.equal(await player.play(), true);
-  assert.equal(video.loop, true);
-  assert.equal(video.hidden, false);
+  assert.equal(frameHold.hidden, true);
+  assert.equal(await player.play(), false);
+  assert.equal(poster.src, 'https://fixture.invalid/journey/cover-tea-invite.jpg');
 
-  // 2. Click enter -> capture door frame -> play 24.00s pure Temple Street walk-in with 4-segment voice-synced subtitles
-  player.setScene({ id: 'entry', src: 'tea-entry-walkin.mp4', poster: 'tea-door.jpg', loop: false, preserveFrame: true, playbackRate: TEAROOM_ENTRY_PLAYBACK_RATE, beats: TEAROOM_ENTRY_BEATS });
+  // 2. Entry video with unmuted native Cantonese audio & dynamic setMuted toggle
+  player.setScene({ id: 'entry', src: 'entry-intro-v26.mp4', poster: 'entry-intro-v26-poster.jpg', loop: false, preserveFrame: false, playbackRate: TEAROOM_ENTRY_PLAYBACK_RATE, muted: false, beats: sampleBeats });
   assert.equal(video.playbackRate, TEAROOM_ENTRY_PLAYBACK_RATE);
   assert.equal(video.defaultPlaybackRate, TEAROOM_ENTRY_PLAYBACK_RATE);
-  assert.equal(frameHold.hidden, false);
-  assert.equal(frameHold.draws, 1);
+  assert.equal(video.muted, false);
+  assert.equal(video.defaultMuted, false);
+  assert.equal(video.getAttribute('muted'), null);
   assert.equal(beats.at(-1).beat.id, 'beat0');
   assert.equal(beats.at(-1).beat.caption, '');
 
-  await player.play();
-  assert.equal(video.playbackRate, TEAROOM_ENTRY_PLAYBACK_RATE);
-  assert.equal(frameHold.hidden, false, 'hold stays until new video paints its first frame');
-  assert.equal(frameHold.classList.contains('is-fading'), false);
-  video.presentFrame();
-  assert.equal(frameHold.classList.contains('is-fading'), true, 'soft fade-out begins once first frame is painted');
-  assert.equal(frameHold.hidden, false);
+  assert.equal(await player.play(), true);
+  assert.equal(video.muted, false);
+  assert.equal(video.hidden, false);
   assert.equal(states.at(-1).state, 'playing');
-  frameHold.fireTransitionEnd('transform');
-  assert.equal(frameHold.hidden, false, 'ignores unrelated property transitionend');
-  frameHold.fireTransitionEnd('opacity');
-  assert.equal(frameHold.hidden, true);
-  assert.equal(frameHold.classList.contains('is-fading'), false);
-  assert.equal(frameHold.count(), 0);
+  assert.equal(player.setMuted(true), true);
+  assert.equal(video.muted, true);
+  assert.equal(video.getAttribute('muted'), '');
+  assert.equal(player.setMuted(false), true);
+  assert.equal(video.muted, false);
+  assert.equal(video.getAttribute('muted'), null);
 
-  // Timeupdate advances v027-v2 antique-office monologue at exact voice-synced timestamps and clears cleanly in gaps & at 29.947s
+  // Beat callback fires at boundaries and clears in gaps
   video.currentTime = 0.2; video.fire('timeupdate');
   assert.equal(beats.length, 1);
   video.currentTime = 0.4; video.fire('timeupdate');
   assert.equal(beats.at(-1).beat.id, 'beat1');
-  assert.equal(beats.at(-1).beat.caption, TEAROOM_ENTRY_BEATS[0].caption);
   video.currentTime = 8.066; video.fire('timeupdate');
   assert.equal(beats.at(-1).beat.id, 'beat1-gap');
   assert.equal(beats.at(-1).beat.caption, '');
   video.currentTime = 8.8; video.fire('timeupdate');
   assert.equal(beats.at(-1).beat.id, 'beat2');
-  assert.equal(beats.at(-1).beat.caption, TEAROOM_ENTRY_BEATS[1].caption);
   video.currentTime = 15.9; video.fire('timeupdate');
   assert.equal(beats.at(-1).beat.id, 'beat3');
-  assert.equal(beats.at(-1).beat.caption, TEAROOM_ENTRY_BEATS[2].caption);
-  video.currentTime = 24.25; video.fire('timeupdate');
-  assert.equal(beats.at(-1).beat.id, 'beat4');
-  assert.equal(beats.at(-1).beat.caption, TEAROOM_ENTRY_BEATS[3].caption);
-  video.currentTime = 29.947; video.fire('timeupdate');
-  assert.equal(beats.at(-1).beat.id, 'beat5');
   assert.equal(beats.at(-1).beat.caption, '');
 
-  // 3. Natural end -> capture final frame -> seamless soft-fade switch to seat idle loop (playbackRate resets to 1)
+  // 3. Natural end -> video-to-video preserveFrame soft fade-out -> static desk poster resets muted=true
   finish(video); video.fire('ended');
   assert.deepEqual(completions, [{ id: 'entry', reason: 'ended' }]);
-  player.setScene({ id: 'desk', src: 'tea-seat-idle.mp4', poster: 'tea-seat.jpg', loop: true, preserveFrame: true });
+  player.setScene({ id: 'ritual', src: 'tea-ritual-ink.mp4', poster: 'seat-end-v26.jpg', loop: false, preserveFrame: true });
+  assert.equal(video.muted, true);
   assert.equal(video.playbackRate, 1);
-  assert.equal(video.defaultPlaybackRate, 1);
   assert.equal(frameHold.hidden, false);
   assert.equal(frameHold.classList.contains('is-fading'), false);
-  assert.equal(frameHold.draws, 2);
-  assert.equal(poster.src, 'https://fixture.invalid/journey/tea-seat.jpg');
+  assert.equal(frameHold.draws, 1);
   await player.play();
-  assert.equal(frameHold.hidden, false);
+  assert.equal(frameHold.hidden, false, 'hold stays until new video paints its first frame');
   video.presentFrame();
-  assert.equal(frameHold.classList.contains('is-fading'), true);
-  assert.deepEqual(states.at(-1), { id: 'desk', state: 'playing' });
+  assert.equal(frameHold.classList.contains('is-fading'), true, 'soft fade-out begins once first frame is painted');
+  assert.deepEqual(states.at(-1), { id: 'ritual', state: 'playing' });
+  frameHold.fireTransitionEnd('transform');
+  assert.equal(frameHold.hidden, false, 'ignores unrelated property transitionend');
   frameHold.fireTransitionEnd('opacity');
   assert.equal(frameHold.hidden, true);
   assert.equal(frameHold.count(), 0);
+
+  player.setScene({ id: 'desk', src: null, poster: 'seat-end-v26.jpg', loop: false, preserveFrame: true });
+  assert.equal(video.muted, true);
+  assert.equal(frameHold.hidden, true, 'static poster scene never traps frameHold');
+  assert.equal(poster.src, 'https://fixture.invalid/journey/seat-end-v26.jpg');
+  // Re-setting a scene with the same poster URL does not redundantly reassign poster.src
+  let posterWrites = 0;
+  let currentPoster = poster.src;
+  Object.defineProperty(poster, 'src', {
+    get() { return currentPoster; },
+    set(v) { posterWrites++; currentPoster = v; }
+  });
+  player.setScene({ id: 'desk2', src: null, poster: 'seat-end-v26.jpg', loop: false });
+  assert.equal(posterWrites, 0, 'skips redundant poster.src reassignment when already set');
   player.destroy();
   assert.equal(frameHold.width, 0);
 });
@@ -338,6 +349,7 @@ test('fixture: invalid or cross-origin media descriptors fail closed before dist
   const src = video.src, loads = video.loadCalls;
   for (const invalid of [
     { ...clip('bad'), id: '' }, { ...clip('bad'), loop: 'false' },
+    { ...clip('bad'), muted: 'true' },
     { ...clip('bad'), src: 'https://other.invalid/a.mp4' },
     { ...clip('bad'), src: 'javascript:alert(1)' },
     { ...clip('bad'), poster: 'data:image/svg+xml,<svg/>' },
@@ -373,27 +385,24 @@ test('fixture: unavailable canvas context and fallback rAF reveal work safely; r
   assert.equal(next.setScene(clip('later')), false);
 });
 
-test('beatForTime resolves exact boundaries for v027-v2 antique-office monologue and validates playbackRate', () => {
+test('v0.26 entry disables legacy Temple Street beats, updates announcements and validates beatForTime/playbackRate', () => {
   assert.equal(TEAROOM_ENTRY_PLAYBACK_RATE, 1);
-  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 0).id, 'beat0');
-  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 0.39).id, 'beat0');
-  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 0.4).id, 'beat1');
-  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 8.065).id, 'beat1');
-  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 8.066).id, 'beat1-gap');
-  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 8.79).id, 'beat1-gap');
-  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 8.8).id, 'beat2');
-  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 15.166).id, 'beat2');
-  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 15.167).id, 'beat2-gap');
-  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 15.9).id, 'beat3');
-  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 23.533).id, 'beat3');
-  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 23.534).id, 'beat3-gap');
-  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 24.25).id, 'beat4');
-  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 29.946).id, 'beat4');
-  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 29.947).id, 'beat5');
-  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 35.8).id, 'beat5');
+  assert.deepEqual(TEAROOM_ENTRY_BEATS, []);
+  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 5), null);
+  assert.match(TEAROOM_IDLE_ANNOUNCE, /玄手持合起嘅黑金摺扇.*灰狐九爺.*冒煙熱茶/);
+  assert.doesNotMatch(TEAROOM_IDLE_ANNOUNCE, /雕花木門/);
+  assert.equal(TEAROOM_ENTRY_ANNOUNCE, '開始播放玄與九爺30秒粵語開場影片，附內嵌繁體中文字幕。');
+  const fixtureBeats = [
+    { id: 'b1', from: 0.5, to: 2.0, caption: 'A', announce: 'A' },
+    { id: 'b2', from: 3.0, caption: '', announce: 'B' }
+  ];
+  assert.equal(beatForTime(fixtureBeats, 0).id, 'beat0');
+  assert.equal(beatForTime(fixtureBeats, 0.5).id, 'b1');
+  assert.equal(beatForTime(fixtureBeats, 2.0).id, 'b1-gap');
+  assert.equal(beatForTime(fixtureBeats, 3.0).id, 'b2');
   const { player } = fixture(false, false);
-  assert.throws(() => player.setScene({ id: 'bad', src: 'tea-entry-walkin.mp4', poster: 'tea-door.jpg', loop: false, playbackRate: 0 }), TypeError);
-  assert.throws(() => player.setScene({ id: 'bad2', src: 'tea-entry-walkin.mp4', poster: 'tea-door.jpg', loop: false, playbackRate: 5 }), TypeError);
+  assert.throws(() => player.setScene({ id: 'bad', src: 'entry-intro-v26.mp4', poster: 'cover-tea-invite.jpg', loop: false, playbackRate: 0 }), TypeError);
+  assert.throws(() => player.setScene({ id: 'bad2', src: 'entry-intro-v26.mp4', poster: 'cover-tea-invite.jpg', loop: false, playbackRate: 5 }), TypeError);
 });
 
 test('source boundary: no form, chart, router, storage, polling, DOM creation or data/blob URLs', () => {

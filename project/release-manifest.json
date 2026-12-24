@@ -1,25 +1,22 @@
 {
-  "version": "0.25.0",
-  "artwork": 11,
+  "version": "0.26.1",
+  "artwork": 8,
   "views": 5,
-  "bytes": 19124662,
+  "bytes": 12506132,
   "files": {
-    "reading.css": "826c1a53aee9e5b46301525ec6131b1f8dba4b64785b4795766128c0ca470bd4",
-    "reading.js": "f76b072118d63a5c06925016dc2275c03c89c9e3b887ac0e4f367ebeffb85e47",
+    "reading.css": "85fba198688afc2bde6d9fa75d2989484c2de71925c4edaf330642e9c97d8298",
+    "reading.js": "038e32ae191009a5ec81d351718977cde9795915ebd72a7bafa0fb796b5b268b",
     "iztro-2.6.5.js": "6d7993c30d76b4720ccd6c981893738e1c5d3d8c925115ea910c1a161c41882b",
     "THIRD_PARTY_NOTICES.txt": "4526a3a15a965dd493924833c9440aa4ec1f84950930239b7cc80186b7530dc3",
-    "assets/tea-door-idle.mp4": "a280a95a83078a2ad13fa252579de23bca80a833b2be6af7bade47c3eb8f53c7",
-    "assets/temple-street-entry.mp4": "6727ab6c86a11c1ed6e7a8d8a5953ec0f1edb837781d1e55ef31c66de3db3843",
-    "assets/temple-street-entry.jpg": "02c1c95207413c9570fd9fc243f80d4755b065ac1f5dcce305007a0af99d71e6",
-    "assets/temple-street-entry-voice.m4a": "1fd9cbf932fcae633f289cb1b069c41e720e5b5b6fd0c7567b0e96542aab448b",
-    "assets/tea-seat-idle.mp4": "167b5aa691ad02ae9e749ef68c1d00ba910b634a5b599bc84d849758ededb334",
+    "assets/entry-intro-v26.mp4": "e0380ba154001337a6b7f64ba16a88c5579d58abeebc09ce2e2d59c1c3e52d5f",
+    "assets/entry-intro-v26-poster.jpg": "c7804807599b9e7aa4ba125cef65f597fdd1a98d412a530386a7b896e474368c",
     "assets/tea-ritual-ink.mp4": "edd91032a22b001c148b7017d430ecde44c571967138caf733848aae6d68a298",
-    "assets/tea-door.jpg": "ba00107965031d162e2966a3e711a237d1eb09e0b488647f7c2609c28f272a16",
-    "assets/tea-seat.jpg": "26975801d5b893bf4175be2b3d1ee5209b5d1bec9d91a003267a496a4a1f3173",
+    "assets/cover-tea-invite.jpg": "0249c95f4f601b2d5c100bef3e4802acb8756784e62a93c49f21613978f22641",
+    "assets/seat-end-v26.jpg": "4bc9bc0490dc2c87f8669dba6cdf9fda8f7aa7647b11a0c9e47dd74cd7045254",
     "assets/desk-same-room-v2.jpg": "a2dc24545c222ca43e7595b3377fa150d944c0267cb2dd3991586d11a722437e",
     "assets/jiuye-v2.png": "c84c245f23a724e0326d3773f58c44ca8beed3f3be35933c4918263f0ce63e25",
     "assets/book-seat.png": "ee57643cb7f8c548e74ff75cc01144113b0725e1e694c56cb5e26fe404e85d36",
-    "index.html": "d1f25d44683ff82dd035dfa701899de042fd7c97740c958e929a3bf573886a6e"
+    "index.html": "300009b75617a977ccb10b03d21206649fb2dea1b17c07c52b7eea4a26be7ced"
   },
-  "portable_sha256": "c0d8d23c6e51d567e7fa6fa4e55447153f2d684baa4a9cb23521b21ead66ab74"
+  "portable_sha256": "4367fdf7f8b7e5e3847163eb7fa12f66bf3b56b1fd2a82dd03d5dc58a89d8eea"
 }

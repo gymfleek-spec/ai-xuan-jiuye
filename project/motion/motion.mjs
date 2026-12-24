@@ -1,47 +1,13 @@
 const sceneOwners = new WeakMap();
 
-export const TEAROOM_IDLE_ANNOUNCE = '雕花木門半開，窗外落住夜雨；九巷茶室暖燈下，玄同灰狐九爺喺圓茶几前等你。';
-export const TEAROOM_SEAT_ANNOUNCE = '坐到圓木茶几前，枱面放住熱茶同線裝書。玄輕搖黑金星圖摺扇微笑望向你，佩玉墜嘅灰狐九爺伏喺書旁陪坐。';
+export const TEAROOM_IDLE_ANNOUNCE = '雨夜九巷茶室暖燈下，玄手持合起嘅黑金摺扇坐喺木枱左邊微笑邀客，戴綠玉墜嘅灰狐九爺坐喺右邊木凳，枱前放住一杯冒煙熱茶。';
+export const TEAROOM_ENTRY_ANNOUNCE = '開始播放玄與九爺30秒粵語開場影片，附內嵌繁體中文字幕。';
+export const TEAROOM_SEAT_ANNOUNCE = '坐到九巷茶室木枱前，玄執起合埋嘅黑金摺扇微笑望向你，戴綠玉墜嘅灰狐九爺坐喺旁邊竹墊陪坐，枱前一杯熱茶仲冒住煙。';
 export const TEAROOM_RITUAL_ANNOUNCE = '玄收起黑金摺扇，茶煙化作水墨流金托起古銅紫微羅盤；九爺轉頭凝望，胸前綠玉墜亮起翡翠靈光。';
 
 export const TEAROOM_ENTRY_PLAYBACK_RATE = 1;
 
-export const TEAROOM_ENTRY_BEATS = Object.freeze([
-  Object.freeze({
-    id: 'beat1',
-    from: 0.4,
-    to: 8.066,
-    caption: '周圍燈火咁光、人來人往……\n但係心入面堆煩惱，點行都甩唔走。',
-    announce: '廟街夜雨人潮中右轉入靜巷見古木門，內心獨白：周圍燈火咁光、人來人往……但係心入面堆煩惱，點行都甩唔走。'
-  }),
-  Object.freeze({
-    id: 'beat2',
-    from: 8.8,
-    to: 15.167,
-    caption: '日日都喺度撐……\n做到個人好麻木，連唞啖氣都覺得重。',
-    announce: '沿濕石巷望住暖燈古木門行近，內心獨白：日日都喺度撐……做到個人好麻木，連唞啖氣都覺得重。'
-  }),
-  Object.freeze({
-    id: 'beat3',
-    from: 15.9,
-    to: 23.534,
-    caption: '前面條路越睇越模糊……\n到底仲要硬撐落去，定係我一直行錯咗？',
-    announce: '停步古木門前雨中猶豫，內心獨白：前面條路越睇越模糊……到底仲要硬撐落去，定係我一直行錯咗？'
-  }),
-  Object.freeze({
-    id: 'beat4',
-    from: 24.25,
-    to: 29.947,
-    caption: '唔想再自己一個兜圈……\n入去搵玄，睇清呢個局先。',
-    announce: '推開古木雙門第一眼見阿玄並步入古式事務所，內心獨白：唔想再自己一個兜圈……入去搵玄，睇清呢個局先。'
-  }),
-  Object.freeze({
-    id: 'beat5',
-    from: 29.947,
-    caption: '',
-    announce: TEAROOM_SEAT_ANNOUNCE
-  })
-]);
+export const TEAROOM_ENTRY_BEATS = Object.freeze([]);
 
 export function beatForTime(beats, seconds) {
   if (!Array.isArray(beats) || !beats.length) return null;
@@ -156,6 +122,13 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
     video.defaultPlaybackRate = value;
     video.playbackRate = value;
   }
+  function applyMuted(muted) {
+    const value = Boolean(muted);
+    video.defaultMuted = value;
+    video.muted = value;
+    if (value) video.setAttribute?.('muted', '');
+    else video.removeAttribute?.('muted');
+  }
   function syncBeat(seconds) {
     if (disposed || !scene || !scene.beats || typeof onBeat !== 'function') return;
     const beat = beatForTime(scene.beats, seconds);
@@ -264,33 +237,37 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
     };
     for (const [name, listener] of Object.entries(listeners)) video.addEventListener(name, listener);
   }
-  function setScene({ id, src = null, poster: image, loop = false, holdAt = null, preserveFrame = false, beats = null, playbackRate = 1 }) {
+  function setScene({ id, src = null, poster: image, loop = false, holdAt = null, preserveFrame = false, beats = null, playbackRate = 1, muted = true }) {
     if (disposed) return false;
-    if (typeof id !== 'string' || !id.trim() || typeof loop !== 'boolean') throw new TypeError('Invalid scene');
+    if (typeof id !== 'string' || !id.trim() || typeof loop !== 'boolean' || typeof muted !== 'boolean') throw new TypeError('Invalid scene');
     if (holdAt !== null && (!Number.isFinite(holdAt) || holdAt <= 0 || loop || !src)) throw new TypeError('Invalid scene hold');
     if (!Number.isFinite(playbackRate) || playbackRate <= 0 || playbackRate > 4) throw new TypeError('Invalid playback rate');
-    const next = { id, holdAt, held: false, src: src === null ? null : asset(src, 'video'), poster: asset(image, 'image'), loop, beats, playbackRate, completion: null };
+    const next = { id, holdAt, held: false, src: src === null ? null : asset(src, 'video'), poster: asset(image, 'image'), loop, beats, playbackRate, muted, completion: null };
     if (loaded && wanted && scene?.id !== id && scene?.loop && next.loop &&
         scene.src === next.src && scene.poster === next.poster && !video.error) {
       const current = scene;
       scene.id = id;
       scene.beats = beats;
       scene.playbackRate = playbackRate;
+      scene.muted = muted;
       applyPlaybackRate(playbackRate);
+      applyMuted(muted);
       lastBeatId = '';
       const currentState = state;
       state = '';
       emit(currentState);
       return !disposed && scene === current;
     }
-    const held = preserveFrame && captureFrame();
+    const held = Boolean(next.src) && preserveFrame && captureFrame();
     unload(held);
     scene = next;
     state = '';
     lastBeatId = '';
     video.loop = next.loop;
     applyPlaybackRate(next.playbackRate);
-    video.poster = poster.src = next.poster;
+    applyMuted(next.muted);
+    if (video.poster !== next.poster) video.poster = next.poster;
+    if (poster.src !== next.poster) poster.src = next.poster;
     if (!reduced.matches) syncBeat(0);
     emit('paused');
     return !disposed && scene === next;
@@ -312,6 +289,7 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
       video.load();
     }
     applyPlaybackRate(current.playbackRate);
+    applyMuted(current.muted);
     if (disposed || scene !== current || ticket !== request) return false;
     try {
       await video.play();
@@ -339,6 +317,13 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
   const controller = {
     setScene,
     play,
+    setMuted(muted) {
+      if (disposed) return false;
+      const value = Boolean(muted);
+      if (scene) scene.muted = value;
+      applyMuted(value);
+      return true;
+    },
     pause() { if (!disposed) stop(); },
     replay() {
       if (disposed || !scene) return Promise.resolve(false);
@@ -357,7 +342,7 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
   };
   sceneOwners.set(video, controller);
   video.autoplay = false;
-  video.muted = true;
+  applyMuted(true);
   video.playsInline = true;
   video.preload = 'none';
   reduced.addEventListener('change', preferenceChanged);

@@ -1,3 +1,14 @@
+# 0.26.0｜玄叫人飲茶商業封面＋30 秒原生粵語內嵌字幕快開開場片＋百萬人級香港粵語文案
+
+依 Stage 1A（`v026-cover-intro-update/visual/cover-design-spec.md`）與 Stage 1B（`v026-cover-intro-update/copy/cover-copy-spec.md`）規格整合：首頁封面停用舊 `tea-door-idle.mp4`，改以片尾「玄叫人飲茶」無字幕商業封面 `assets/cover-tea-invite.jpg` 配純 CSS 暖燈／茶煙微呼吸光暈（`prefers-reduced-motion: reduce` 嚴格靜態）；點擊「飲杯茶，開始睇盤」後播放 30.00 秒原生粵語配音連內嵌繁中字幕 Web 快開片 `assets/entry-intro-v26.mp4`（停用舊 `#entry-voice`、`temple-street-entry-voice.m4a` 及 DOM `#beat-caption` 疊字層，由 `video.muted` 動態接線 `聲音：開／聲音：關`）；播完或點擊「直接睇盤」後以片尾 F719 無字幕定鏡 `assets/seat-end-v26.jpg` 無縫接入 `#consult` 選題頁（停用舊 `tea-seat-idle.mp4`）。
+
+| 檔案 | 對應階段與來源說明 | 尺寸／時長 | 檔案體積 | SHA-256（前 16 碼） |
+| --- | --- | --- | --- | --- |
+| `assets/cover-tea-invite.jpg` | 新版商業封面主圖（玄坐茶枱左微笑邀茶、九爺右坐木凳佩綠玉墜、前景冒煙青花茶杯，0 字幕殘留） | 720 × 1280 | 183,010 bytes（179 KB） | `0249c95f4f601b2d` |
+| `assets/entry-intro-v26.mp4` | Web 快開 30 秒開場片（H.264 High `yuv420p`＋48kHz AAC 粵語立體聲＋內嵌繁中字幕，`faststart`） | 720 × 1280 ／ 30.00s | 6,140,649 bytes（5.86 MB） | `e0380ba154001337` |
+| `assets/entry-intro-v26-poster.jpg` | 開場片第 0 格（雨夜街市「玄與九爺／紫微斗數」招牌）靜態海報 | 720 × 1280 | 190,888 bytes（186 KB） | `c7804807599b9e7a` |
+| `assets/seat-end-v26.jpg` | 開場片尾 F719 無字幕定鏡，播完或跳過後無縫接 `#consult` | 720 × 1280 | 147,518 bytes（144 KB） | `4bc9bc0490dc2c87` |
+
 # 0.23.0｜v2 純香港廟街 24.00 秒無縫進店母片＋慢女聲音軌＋5 角度兩層 RPG 開場（填名打後零改動）
 
 依用戶指令保留第一版 01 號門口首頁（`tea-door-idle.mp4`、`tea-door.jpg`）並徹底剷走舊白牆黑瓦古巷及中間重播門口，換入經 Lead 抽幀覆核之 v2 純香港廟街無縫進店三件組（來源目錄 `/Users/simsonpersonal/OpenBot/Shared/AI玄學/v023-rpg-assets/`，對應字幕時間軸 `temple-street-entry-v2-subtitles.json`，SHA-256 前 16 碼 `2643704f2f9fb948`），24.00 秒無聲母片（Google Flow Omni 1.2 Flash 補拍純廟街前段 24 點數＋既有廟街橫巷＋純室內穿茶煙行近玄與九爺，尾幀精準對齊 `tea-seat.jpg`）與 24.00 秒 `zh-HK-HiuGaaiNeural` 疲憊慢女聲（`rate -4%`、`pitch -2Hz`，無沙聲 4 階濾波夜雨）100% 等長對齊，並於 `TEAROOM_ENTRY_BEATS` 逐字同步 4 句起止時間（`0.35–5.786s`、`6.136–11.964s`、`12.314–17.726s`、`18.076–23.231s`）與雙行顯示；落座後改為 5 角度 × 兩層 RPG 分支對話樹（規格來源 `/Users/simsonpersonal/OpenBot/Shared/AI玄學/v023-rpg-spec/rpg-dialogue-spec.json`），填名頁 `showAlias()` 打後零改動。
