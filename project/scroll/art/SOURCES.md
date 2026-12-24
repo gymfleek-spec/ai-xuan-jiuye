@@ -1,3 +1,12 @@
+# 0.26.2｜玄撥扇動態無縫循環封面＋逐像素對齊靜態降級首幀（0 付費生成）
+
+依 Task B 視覺規格（`v0262-cover-fan-loop/visual/cover-fan-spec.md`）整合：保留 `v0.26.1` 全數 19/19 核准文案、30 秒原生粵語開場片 `assets/entry-intro-v26.mp4`、片尾定鏡 `assets/seat-end-v26.jpg`、四視窗封面等比縮放與短屏五題免捲佈局；將靜態封面 `cover-tea-invite.jpg` 升級為無聲自動無縫循環撥扇片 `assets/cover-tea-fan-loop.mp4`（`autoplay loop muted playsinline`，去端點重複來回循環 112 格，茶杯底 `y=1021 <= 1025`）與逐像素對齊首幀降級圖 `assets/cover-tea-fan-poster.jpg`（`prefers-reduced-motion: reduce` 不請求封面片、直接靜態呈現）。
+
+| 檔案 | 對應階段與來源說明 | 尺寸／時長 | 檔案體積 | SHA-256（前 16 碼） |
+| --- | --- | --- | --- | --- |
+| `assets/cover-tea-fan-loop.mp4` | 無縫循環撥扇動態封面片（取自既有高清母片 `V5-Master12s-SitTeaFan.mp4` F186–F214 來回循環，H.264 High L3.1 `yuv420p`、無聲 `-an`、`faststart`） | 720 × 1280 ／ 4.67s | 807,196 bytes（788 KB） | `6e4c495081d88e6a` |
+| `assets/cover-tea-fan-poster.jpg` | 逐像素對齊靜態首幀／減少動態降級圖（源自 `cover-tea-fan-loop.mp4` 第 0 格，0 跳畫） | 720 × 1280 | 110,591 bytes（108 KB） | `fcb7280eead8e84d` |
+
 # 0.26.0｜玄叫人飲茶商業封面＋30 秒原生粵語內嵌字幕快開開場片＋百萬人級香港粵語文案
 
 依 Stage 1A（`v026-cover-intro-update/visual/cover-design-spec.md`）與 Stage 1B（`v026-cover-intro-update/copy/cover-copy-spec.md`）規格整合：首頁封面停用舊 `tea-door-idle.mp4`，改以片尾「玄叫人飲茶」無字幕商業封面 `assets/cover-tea-invite.jpg` 配純 CSS 暖燈／茶煙微呼吸光暈（`prefers-reduced-motion: reduce` 嚴格靜態）；點擊「飲杯茶，開始睇盤」後播放 30.00 秒原生粵語配音連內嵌繁中字幕 Web 快開片 `assets/entry-intro-v26.mp4`（停用舊 `#entry-voice`、`temple-street-entry-voice.m4a` 及 DOM `#beat-caption` 疊字層，由 `video.muted` 動態接線 `聲音：開／聲音：關`）；播完或點擊「直接睇盤」後以片尾 F719 無字幕定鏡 `assets/seat-end-v26.jpg` 無縫接入 `#consult` 選題頁（停用舊 `tea-seat-idle.mp4`）。

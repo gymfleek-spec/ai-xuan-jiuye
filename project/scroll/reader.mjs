@@ -244,13 +244,17 @@ function home(animate = true) {
     player.pause();
     return;
   }
-  player.setScene({
+  const hasDoorVideo = Boolean(stage.dataset.doorVideo);
+  if (player.setScene({
     id: 'home',
-    src: null,
+    src: hasDoorVideo ? stage.dataset.doorVideo : null,
     poster: stage.dataset.doorPoster,
-    loop: false,
+    loop: hasDoorVideo,
+    preserveFrame: false,
     muted: true
-  });
+  }) && hasDoorVideo && !document.hidden) {
+    void player.play();
+  }
 }
 
 enter.addEventListener('click', () => {
@@ -312,7 +316,7 @@ byId('finish').addEventListener('click', () => {
 
 function resumeScene() {
   if (document.hidden) return;
-  if (phase === 'entering' || (phase === 'consult' && dialog.dataset.phase === 'career-ritual' && dialog.dataset.ritual === 'cinema')) {
+  if ((phase === 'home' && stage.dataset.doorVideo) || phase === 'entering' || (phase === 'consult' && dialog.dataset.phase === 'career-ritual' && dialog.dataset.ritual === 'cinema')) {
     void player.play();
   }
 }

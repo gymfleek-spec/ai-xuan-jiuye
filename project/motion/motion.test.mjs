@@ -122,8 +122,8 @@ test('fixture: scene sequence preserves frame across video switches, controls dy
     { id: 'beat2', from: 8.8, to: 15.167, caption: '第二句', announce: '第二幕' },
     { id: 'beat3', from: 15.9, caption: '', announce: '尾聲' }
   ];
-  // 1. Static cover poster scene (no video src, stays muted, never traps frameHold)
-  player.setScene({ id: 'home', src: null, poster: 'cover-tea-invite.jpg', loop: false, preserveFrame: true, muted: true });
+  // 1. Static poster scene (no video src, stays muted, never traps frameHold)
+  player.setScene({ id: 'home-static', src: null, poster: 'cover-tea-fan-poster.jpg', loop: false, preserveFrame: true, muted: true });
   assert.equal(video.autoplay, false);
   assert.equal(video.muted, true);
   assert.equal(video.defaultMuted, true);
@@ -132,10 +132,21 @@ test('fixture: scene sequence preserves frame across video switches, controls dy
   assert.equal(video.playbackRate, 1);
   assert.equal(frameHold.hidden, true);
   assert.equal(await player.play(), false);
-  assert.equal(poster.src, 'https://fixture.invalid/journey/cover-tea-invite.jpg');
+  assert.equal(poster.src, 'https://fixture.invalid/journey/cover-tea-fan-poster.jpg');
+
+  // 1b. Looping muted fan cover scene sets loop=true, muted=true, autoplay=true and plays
+  player.setScene({ id: 'home', src: 'cover-tea-fan-loop.mp4', poster: 'cover-tea-fan-poster.jpg', loop: true, preserveFrame: false, muted: true });
+  assert.equal(video.loop, true);
+  assert.equal(video.muted, true);
+  assert.equal(video.autoplay, true);
+  assert.equal(await player.play(), true);
+  assert.equal(video.hidden, false);
+  assert.equal(states.at(-1).state, 'playing');
 
   // 2. Entry video with unmuted native Cantonese audio & dynamic setMuted toggle
   player.setScene({ id: 'entry', src: 'entry-intro-v26.mp4', poster: 'entry-intro-v26-poster.jpg', loop: false, preserveFrame: false, playbackRate: TEAROOM_ENTRY_PLAYBACK_RATE, muted: false, beats: sampleBeats });
+  assert.equal(video.loop, false);
+  assert.equal(video.autoplay, false);
   assert.equal(video.playbackRate, TEAROOM_ENTRY_PLAYBACK_RATE);
   assert.equal(video.defaultPlaybackRate, TEAROOM_ENTRY_PLAYBACK_RATE);
   assert.equal(video.muted, false);
@@ -228,13 +239,16 @@ test('fixture: skip cancels entry playback, clears frame-hold and notifies once'
 test('fixture: initial and dynamic reduced motion unload video, clear frame-hold and never assign src', async () => {
   const { video, reduced, states, player } = fixture(true, true);
   player.setScene(clip('home', true));
+  assert.equal(video.autoplay, false);
   assert.equal(await player.play(), false);
   assert.equal(video.src, ''); assert.equal(video.playCalls, 0);
   assert.equal(states.at(-1).state, 'reduced');
   reduced.matches = false; reduced.fire('change');
   assert.equal(await player.play(), true);
+  assert.equal(video.autoplay, true);
   assert.equal(video.hidden, false);
   reduced.matches = true; reduced.fire('change');
+  assert.equal(video.autoplay, false);
   assert.equal(video.src, ''); assert.equal(video.hidden, true);
   assert.equal(states.at(-1).state, 'reduced');
   player.destroy();
@@ -389,8 +403,8 @@ test('v0.26 entry disables legacy Temple Street beats, updates announcements and
   assert.equal(TEAROOM_ENTRY_PLAYBACK_RATE, 1);
   assert.deepEqual(TEAROOM_ENTRY_BEATS, []);
   assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 5), null);
-  assert.match(TEAROOM_IDLE_ANNOUNCE, /玄手持合起嘅黑金摺扇.*灰狐九爺.*冒煙熱茶/);
-  assert.doesNotMatch(TEAROOM_IDLE_ANNOUNCE, /雕花木門/);
+  assert.match(TEAROOM_IDLE_ANNOUNCE, /玄手持展開嘅黑金摺扇.*灰狐九爺.*冒煙熱茶/);
+  assert.doesNotMatch(TEAROOM_IDLE_ANNOUNCE, /雕花木門|合起嘅黑金摺扇/);
   assert.equal(TEAROOM_ENTRY_ANNOUNCE, '開始播放玄與九爺30秒粵語開場影片，附內嵌繁體中文字幕。');
   const fixtureBeats = [
     { id: 'b1', from: 0.5, to: 2.0, caption: 'A', announce: 'A' },
@@ -401,8 +415,8 @@ test('v0.26 entry disables legacy Temple Street beats, updates announcements and
   assert.equal(beatForTime(fixtureBeats, 2.0).id, 'b1-gap');
   assert.equal(beatForTime(fixtureBeats, 3.0).id, 'b2');
   const { player } = fixture(false, false);
-  assert.throws(() => player.setScene({ id: 'bad', src: 'entry-intro-v26.mp4', poster: 'cover-tea-invite.jpg', loop: false, playbackRate: 0 }), TypeError);
-  assert.throws(() => player.setScene({ id: 'bad2', src: 'entry-intro-v26.mp4', poster: 'cover-tea-invite.jpg', loop: false, playbackRate: 5 }), TypeError);
+  assert.throws(() => player.setScene({ id: 'bad', src: 'entry-intro-v26.mp4', poster: 'cover-tea-fan-poster.jpg', loop: false, playbackRate: 0 }), TypeError);
+  assert.throws(() => player.setScene({ id: 'bad2', src: 'entry-intro-v26.mp4', poster: 'cover-tea-fan-poster.jpg', loop: false, playbackRate: 5 }), TypeError);
 });
 
 test('source boundary: no form, chart, router, storage, polling, DOM creation or data/blob URLs', () => {

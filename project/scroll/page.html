@@ -20,11 +20,11 @@
     <button class="sound-toggle" id="sound-toggle" type="button" data-action="sound-toggle" aria-pressed="true" aria-label="影片聲音已開啟，撳一下靜音">聲音：開</button>
     <button class="skip-entry" id="skip-entry" type="button" data-action="skip-entry" aria-label="跳過30秒開場影片，直接開始睇盤" inert>直接睇盤</button>
   </div>
-  <div class="film-stage" id="film-stage" data-entry-video="@@TEA_ENTRY_VIDEO@@" data-entry-poster="@@TEA_ENTRY_POSTER@@" data-ritual-video="@@TEA_RITUAL_VIDEO@@" data-door-poster="@@TEA_DOOR@@" data-seat-poster="@@TEA_SEAT@@">
+  <div class="film-stage" id="film-stage" data-door-video="@@TEA_DOOR_VIDEO@@" data-entry-video="@@TEA_ENTRY_VIDEO@@" data-entry-poster="@@TEA_ENTRY_POSTER@@" data-ritual-video="@@TEA_RITUAL_VIDEO@@" data-door-poster="@@TEA_DOOR@@" data-seat-poster="@@TEA_SEAT@@">
     <div class="scene-media" id="scene-media" data-stage="threshold">
       <div class="art-frame">
-        <img class="art-img" id="scene-poster" src="@@TEA_DOOR@@" width="720" height="1280" alt="雨夜九巷茶室暖燈下，玄手持合起嘅黑金摺扇坐喺木枱左邊微笑邀客，戴綠玉墜嘅灰狐九爺坐喺右邊木凳，枱前放住一杯冒煙熱茶。" fetchpriority="high">
-        <video class="art-video" id="scene-video" muted playsinline disablepictureinpicture disableremoteplayback preload="none" aria-hidden="true" hidden></video>
+        <img class="art-img" id="scene-poster" src="@@TEA_DOOR@@" width="720" height="1280" alt="雨夜九巷茶室暖燈下，玄手持展開嘅黑金摺扇坐喺木枱左邊微笑邀客，戴綠玉墜嘅灰狐九爺坐喺右邊木凳，枱前放住一杯冒煙熱茶。" fetchpriority="high">
+        <video class="art-video" id="scene-video" autoplay loop muted playsinline disablepictureinpicture disableremoteplayback preload="none" aria-hidden="true" hidden></video>
         <canvas class="art-hold" id="scene-hold" aria-hidden="true" hidden></canvas>
       </div>
     </div>

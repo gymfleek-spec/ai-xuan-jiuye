@@ -1,6 +1,6 @@
 const sceneOwners = new WeakMap();
 
-export const TEAROOM_IDLE_ANNOUNCE = '雨夜九巷茶室暖燈下，玄手持合起嘅黑金摺扇坐喺木枱左邊微笑邀客，戴綠玉墜嘅灰狐九爺坐喺右邊木凳，枱前放住一杯冒煙熱茶。';
+export const TEAROOM_IDLE_ANNOUNCE = '雨夜九巷茶室暖燈下，玄手持展開嘅黑金摺扇坐喺木枱左邊微笑邀客，戴綠玉墜嘅灰狐九爺坐喺右邊木凳，枱前放住一杯冒煙熱茶。';
 export const TEAROOM_ENTRY_ANNOUNCE = '開始播放玄與九爺30秒粵語開場影片，附內嵌繁體中文字幕。';
 export const TEAROOM_SEAT_ANNOUNCE = '坐到九巷茶室木枱前，玄執起合埋嘅黑金摺扇微笑望向你，戴綠玉墜嘅灰狐九爺坐喺旁邊竹墊陪坐，枱前一杯熱茶仲冒住煙。';
 export const TEAROOM_RITUAL_ANNOUNCE = '玄收起黑金摺扇，茶煙化作水墨流金托起古銅紫微羅盤；九爺轉頭凝望，胸前綠玉墜亮起翡翠靈光。';
@@ -171,6 +171,7 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
       listeners = null;
     }
     video.pause();
+    video.autoplay = false;
     video.removeAttribute('src');
     video.load();
     video.hidden = true;
@@ -264,6 +265,7 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
     state = '';
     lastBeatId = '';
     video.loop = next.loop;
+    video.autoplay = Boolean(next.src && next.loop && !reduced.matches);
     applyPlaybackRate(next.playbackRate);
     applyMuted(next.muted);
     if (video.poster !== next.poster) video.poster = next.poster;
@@ -285,6 +287,7 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
     if (!loaded) {
       bind(current, generation);
       loaded = true;
+      video.autoplay = Boolean(current.loop);
       video.src = current.src;
       video.load();
     }

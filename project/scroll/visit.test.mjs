@@ -28,10 +28,11 @@ function visit() {
     return n;
   };
   node('film-stage').dataset = {
+    doorVideo: 'assets/cover-tea-fan-loop.mp4',
     entryVideo: 'assets/entry-intro-v26.mp4',
     entryPoster: 'assets/entry-intro-v26-poster.jpg',
     ritualVideo: 'assets/tea-ritual-ink.mp4',
-    doorPoster: 'assets/cover-tea-invite.jpg',
+    doorPoster: 'assets/cover-tea-fan-poster.jpg',
     seatPoster: 'assets/seat-end-v26.jpg'
   };
   let callbacks, paint, deliver, opens = 0, plays = 0, pauses = 0, skips = 0;
@@ -51,7 +52,7 @@ function visit() {
     iztro: { version: '2.6.5' },
     TEAROOM_ENTRY_PLAYBACK_RATE,
     TEAROOM_ENTRY_ANNOUNCE,
-    TEAROOM_IDLE_ANNOUNCE: '雨夜九巷茶室暖燈下，玄手持合起嘅黑金摺扇坐喺木枱左邊微笑邀客，戴綠玉墜嘅灰狐九爺坐喺右邊木凳，枱前放住一杯冒煙熱茶。',
+    TEAROOM_IDLE_ANNOUNCE: '雨夜九巷茶室暖燈下，玄手持展開嘅黑金摺扇坐喺木枱左邊微笑邀客，戴綠玉墜嘅灰狐九爺坐喺右邊木凳，枱前放住一杯冒煙熱茶。',
     TEAROOM_SEAT_ANNOUNCE: '坐到九巷茶室木枱前',
     TEAROOM_RITUAL_ANNOUNCE: '玄收起黑金摺扇起卦',
     TOPIC_CODE: { 田宅: 'family' },
@@ -93,12 +94,14 @@ function visit() {
   };
 }
 
-test('v0.26 tearoom visit: static tea-invite cover -> unmuted 30s entry video with no DOM double captions -> static seat-end consult -> cinema ritual -> clean return', () => {
+test('v0.26.2 tearoom visit: looping fan cover -> unmuted 30s entry video with no DOM double captions -> static seat-end consult -> cinema ritual -> clean return to fan loop', () => {
   const f = visit();
   assert.equal(f.scenes[0].id, 'home');
-  assert.equal(f.scenes[0].src, null, 'cover disables legacy tea-door-idle.mp4');
-  assert.equal(f.scenes[0].poster, 'assets/cover-tea-invite.jpg');
+  assert.equal(f.scenes[0].src, 'assets/cover-tea-fan-loop.mp4', 'cover plays seamless fan loop');
+  assert.equal(f.scenes[0].poster, 'assets/cover-tea-fan-poster.jpg');
+  assert.equal(f.scenes[0].loop, true);
   assert.equal(f.scenes[0].muted, true);
+  assert.equal(f.count().plays, 1, 'cover loop auto-starts play when visible');
   assert.equal(f.node('invitation').inert, false);
   assert.equal(f.node('skip-entry').inert, true);
   assert.equal(f.node('beat-caption').hidden, true);
@@ -180,16 +183,38 @@ test('v0.26 tearoom visit: static tea-invite cover -> unmuted 30s entry video wi
   assert.equal(f.node('top').hidden, false);
   assert.equal(f.count().pauses, pausesBefore + 2);
 
+  const playsBeforeFinish = f.count().plays;
   f.node('finish').handlers.click();
   assert.equal(f.node('scene-media').parentElement.id, 'film-stage');
   assert.equal(f.scenes.at(-1).id, 'home');
-  assert.equal(f.scenes.at(-1).src, null);
-  assert.equal(f.scenes.at(-1).poster, 'assets/cover-tea-invite.jpg');
+  assert.equal(f.scenes.at(-1).src, 'assets/cover-tea-fan-loop.mp4');
+  assert.equal(f.scenes.at(-1).poster, 'assets/cover-tea-fan-poster.jpg');
+  assert.equal(f.scenes.at(-1).loop, true);
   assert.equal(f.scenes.at(-1).muted, true);
+  assert.equal(f.count().plays, playsBeforeFinish + 1);
   assert.equal(f.node('top').hidden, true);
   assert.equal(f.node('chart-label').textContent, '');
   assert.equal(f.node('invitation').inert, false);
   assert.equal(f.node('skip-entry').inert, true);
+});
+
+test('leave-desk from consult restores muted looping cover-tea-fan-loop.mp4', () => {
+  const f = visit();
+  f.meet();
+  assert.equal(f.node('consult').open, true);
+  assert.equal(f.scenes.at(-1).id, 'desk');
+  const playsBeforeLeave = f.count().plays;
+  f.node('leave-desk').handlers.click();
+  assert.equal(f.node('consult').open, false);
+  assert.equal(f.node('threshold').hidden, false);
+  assert.equal(f.node('threshold').dataset.stage, 'threshold');
+  assert.equal(f.node('scene-media').parentElement.id, 'film-stage');
+  assert.equal(f.scenes.at(-1).id, 'home');
+  assert.equal(f.scenes.at(-1).src, 'assets/cover-tea-fan-loop.mp4');
+  assert.equal(f.scenes.at(-1).poster, 'assets/cover-tea-fan-poster.jpg');
+  assert.equal(f.scenes.at(-1).loop, true);
+  assert.equal(f.scenes.at(-1).muted, true);
+  assert.equal(f.count().plays, playsBeforeLeave + 1);
 });
 
 test('pre-muting on cover starts entry video muted', () => {
@@ -220,6 +245,16 @@ test('skip-entry, blocked, error and reduced-motion entry all seat immediately o
 
 test('visibilitychange, motion preference change, pagehide and persisted pageshow manage playback cleanly', () => {
   const f = visit();
+  const homePlays = f.count().plays;
+  f.document.hidden = true;
+  f.events.visibilitychange();
+  assert.equal(f.count().plays, homePlays);
+  f.document.hidden = false;
+  f.events.visibilitychange();
+  assert.equal(f.count().plays, homePlays + 1, 'cover fan loop resumes when tab becomes visible');
+  f.events['motion-change']();
+  assert.equal(f.count().plays, homePlays + 2, 'cover fan loop responds to reduced-motion preference change');
+
   f.node('enter').handlers.click();
   const plays = f.count().plays;
   f.document.hidden = true;
@@ -245,7 +280,8 @@ test('visibilitychange, motion preference change, pagehide and persisted pagesho
   f.events.pageshow({ persisted: true });
   assert.equal(f.scenes.length, setsBeforeHide + 1);
   assert.equal(f.scenes.at(-1).id, 'home');
-  assert.equal(f.scenes.at(-1).src, null);
+  assert.equal(f.scenes.at(-1).src, 'assets/cover-tea-fan-loop.mp4');
+  assert.equal(f.scenes.at(-1).loop, true);
 });
 
 test('v0.26 page and styles preserve strict CSP hygiene, commercial copy, no double captions/audio, responsive CTA and warm breath motion', () => {
@@ -256,10 +292,11 @@ test('v0.26 page and styles preserve strict CSP hygiene, commercial copy, no dou
   const motionSrc = readFileSync(new URL('../motion/motion.mjs', import.meta.url), 'utf8');
 
   assert.doesNotMatch(html, /\sstyle=|\son[a-z]+=/i);
-  assert.doesNotMatch(html, /@@(?:ARRIVAL|ENTRY|LOBBY|DOOR|TEA_WINDOW|TEA_DOOR_VIDEO|TEA_ENTRY_AUDIO|TEA_SEAT_VIDEO)@@|先見佛龕|推門入座|直接入座|entry-voice|雕花木門/);
-  assert.doesNotMatch(readerSrc, /entry-voice|entryAudio|TEAROOM_ENTRY_BEATS|doorVideo|seatVideo|推門入座|直接入座/);
+  assert.doesNotMatch(html, /@@(?:ARRIVAL|ENTRY|LOBBY|DOOR|TEA_WINDOW|TEA_ENTRY_AUDIO|TEA_SEAT_VIDEO)@@|tea-door-idle|cover-tea-invite|先見佛龕|推門入座|直接入座|entry-voice|雕花木門|合起嘅黑金摺扇/);
+  assert.doesNotMatch(readerSrc, /entry-voice|entryAudio|TEAROOM_ENTRY_BEATS|seatVideo|tea-door-idle|推門入座|直接入座/);
   assert.doesNotMatch(motionSrc, /周圍燈火咁光|廟街夜雨|雕花木門/);
   assert.match(html, /id="scene-poster"[^>]*width="720" height="1280"/);
+  assert.match(html, /id="scene-video"[^>]*autoplay loop muted playsinline disablepictureinpicture disableremoteplayback/);
   assert.match(html, /id="beat-caption"[^>]*hidden/);
   for (const copy of [
     '玄與九爺｜九巷茶室紫微斗數・睇清命盤方向',
@@ -273,7 +310,7 @@ test('v0.26 page and styles preserve strict CSP hygiene, commercial copy, no dou
   ]) {
     assert.ok(html.includes(copy), 'missing v0.26 copy: ' + copy);
   }
-  for (const marker of ['@@TEA_ENTRY_VIDEO@@', '@@TEA_ENTRY_POSTER@@', '@@TEA_RITUAL_VIDEO@@', '@@TEA_DOOR@@', '@@TEA_SEAT@@', '@@DESK@@', '@@SHARE_PORTRAIT@@', '@@BOOK_ART@@']) {
+  for (const marker of ['@@TEA_DOOR_VIDEO@@', '@@TEA_ENTRY_VIDEO@@', '@@TEA_ENTRY_POSTER@@', '@@TEA_RITUAL_VIDEO@@', '@@TEA_DOOR@@', '@@TEA_SEAT@@', '@@DESK@@', '@@SHARE_PORTRAIT@@', '@@BOOK_ART@@']) {
     assert.ok(html.includes(marker), 'missing ' + marker);
   }
   assert.match(visitCss, /\.beat-caption\{display:none!important\}/);
@@ -341,7 +378,7 @@ test('v0.26.1 entry preloads & decodes seat-end-v26.jpg behind playing video and
   const poster = node('scene-poster');
   poster.complete = true;
   poster.naturalWidth = 720;
-  poster._src = 'assets/cover-tea-invite.jpg';
+  poster._src = 'assets/cover-tea-fan-poster.jpg';
   Object.defineProperty(poster, 'src', {
     get() { return this._src; },
     set(v) {
@@ -357,10 +394,11 @@ test('v0.26.1 entry preloads & decodes seat-end-v26.jpg behind playing video and
     poster.handlers.load?.();
   };
   node('film-stage').dataset = {
+    doorVideo: 'assets/cover-tea-fan-loop.mp4',
     entryVideo: 'assets/entry-intro-v26.mp4',
     entryPoster: 'assets/entry-intro-v26-poster.jpg',
     ritualVideo: 'assets/tea-ritual-ink.mp4',
-    doorPoster: 'assets/cover-tea-invite.jpg',
+    doorPoster: 'assets/cover-tea-fan-poster.jpg',
     seatPoster: 'assets/seat-end-v26.jpg'
   };
   const document = {
