@@ -33,18 +33,22 @@ function visit({ reduced = false } = {}) {
     doorVideo: 'assets/cover-tea-fan-loop.mp4',
     entryVideo: 'assets/entry-push-tea.mp4',
     seatLoopVideo: 'assets/seat-watching-loop.mp4',
-    ritualVideo: 'assets/tea-ritual-ink.mp4',
+    ritualVideo: 'assets/tea-ritual-spell.mp4',
     doorPoster: 'assets/cover-tea-fan-poster.jpg',
     seatPoster: 'assets/seat-push-tea-end.jpg'
   };
-  let callbacks, loopCallbacks, paint, deliver, opens = 0, plays = 0, pauses = 0, skips = 0;
+  let callbacks, loopCallbacks, paint, deliver, opens = 0, plays = 0, pauses = 0, unloads = 0, skips = 0;
   let loopPreloaded = false, loopActive = false, loopVisible = false;
   const scenes = [], observed = [], mutedCalls = [], askCalls = [], skipCalls = [], releaseHoldCalls = [];
   const loopEvents = [];
   const motionMedia = { matches: reduced, addEventListener: (name, fn) => { events['motion-' + name] = fn; } };
   const document = {
     hidden: false,
-    getElementById: id => id === 'ritual-stage' ? (nodes.get('story-content')?.innerHTML?.includes('id="ritual-stage"') ? node(id) : null) : (id === 'entry-voice' ? null : node(id)),
+    getElementById: id => {
+      if (id === 'ritual-stage') return nodes.get('story-content')?.innerHTML?.includes('id="ritual-stage"') ? node(id) : null;
+      if (id === 'ritual-sound') return nodes.get('story-content')?.innerHTML?.includes('id="ritual-sound"') ? node(id) : null;
+      return id === 'entry-voice' ? null : node(id);
+    },
     documentElement: { classList: { add() {} } },
     addEventListener: (name, fn) => { events[name] = fn; }
   };
@@ -60,6 +64,9 @@ function visit({ reduced = false } = {}) {
     TEAROOM_ENTRY_STALL_TIMEOUT_MS: 2500,
     TEAROOM_ENTRY_MAX_DURATION_MS: 38000,
     TEAROOM_ENTRY_HAS_EMBEDDED_SUBTITLES: true,
+    TEAROOM_RITUAL_FIRST_FRAME_TIMEOUT_MS: 2500,
+    TEAROOM_RITUAL_STALL_TIMEOUT_MS: 2500,
+    TEAROOM_RITUAL_MAX_DURATION_MS: 9500,
     TEAROOM_SEAT_LOOP_PRELOAD_AT_S: 18,
     TEAROOM_SKIP_HANDOFF_TIMEOUT_MS: 800,
     TEAROOM_ENTRY_BEATS: PLAN_A_BEATS,
@@ -67,7 +74,7 @@ function visit({ reduced = false } = {}) {
     TEAROOM_IDLE_ANNOUNCE: '雨夜九巷茶室暖燈下，玄手持展開嘅黑金摺扇坐喺木枱左邊微笑邀客，戴綠玉墜嘅灰狐九爺坐喺右邊木凳，枱前放住一杯冒煙熱茶。',
     TEAROOM_SEAT_ANNOUNCE: '青花熱茶已經推到你面前',
     TEAROOM_FALLBACK_SEAT_ANNOUNCE: '九巷茶室暖燈下靜態茶室',
-    TEAROOM_RITUAL_ANNOUNCE: '玄收起黑金摺扇起卦',
+    TEAROOM_RITUAL_ANNOUNCE: '玄展開黑金摺扇結印起卦',
     TOPIC_CODE: { 田宅: 'family' },
     READING_TOPICS: { 田宅: { label: '家庭' } },
     guardGrowthOffer: v => v,
@@ -94,6 +101,7 @@ function visit({ reduced = false } = {}) {
         play() { plays++; return Promise.resolve(true); },
         setMuted(m) { mutedCalls.push(m); return true; },
         pause() { pauses++; },
+        unload() { unloads++; },
         releaseHold(fast) { releaseHoldCalls.push(Boolean(fast)); },
         skip(opts) { skips++; skipCalls.push(opts ? JSON.parse(JSON.stringify(opts)) : opts); callbacks.onComplete({ id: 'entry', reason: 'skipped' }); return true; }
       };
@@ -117,13 +125,16 @@ function visit({ reduced = false } = {}) {
       node('consult').dataset.phase = 'rpg-topic';
       node('story-content').handlers.click({ target: { closest: () => ({ dataset: { palace: k } }) } });
     },
+    clickRitualSound: () => {
+      node('story-content').handlers.click({ target: { closest: sel => sel.includes('ritual-sound-toggle') ? { dataset: { action: 'ritual-sound-toggle' } } : null } });
+    },
     paint: (...v) => paint(...v),
     deliver: (...v) => deliver(...v),
     meet: () => {
       node('enter').handlers.click();
       callbacks.onComplete({ id: 'entry', reason: 'ended' });
     },
-    count: () => ({ opens, plays, pauses, skips })
+    count: () => ({ opens, plays, pauses, unloads, skips })
   };
 }
 
@@ -250,12 +261,17 @@ test('Phase 1 v0.28.0 dual-video visit: zero cover preload -> t>=18s Video B pre
   f.events.visibilitychange();
   assert.equal(f.count().plays, playsBefore, 'non-cinema ritual stays paused on visibilitychange');
 
-  f.paint('<section id="ritual-stage"><h2 id="dialog-title">起卦</h2></section>', 'career-ritual');
+  f.paint('<section id="ritual-stage"><button id="ritual-sound" data-action="ritual-sound-toggle"></button><h2 id="dialog-title">起卦</h2></section>', 'career-ritual');
   const ritualScene = f.scenes.at(-1);
   assert.equal(ritualScene.id, 'ritual');
-  assert.equal(ritualScene.src, 'assets/tea-ritual-ink.mp4');
+  assert.equal(ritualScene.src, 'assets/tea-ritual-spell.mp4');
   assert.equal(ritualScene.loop, false);
-  assert.equal(ritualScene.muted, true);
+  assert.equal(ritualScene.waitForFirstFrame, true, 'ritual waits for first decoded frame before releasing Video B');
+  assert.equal(ritualScene.muted, false, 'ritual inherits soundEnabled=true');
+  assert.equal(ritualScene.allowMutedFallback, true, 'ritual allows muted fallback on autoplay restriction');
+  assert.equal(ritualScene.firstFrameTimeoutMs, 2500);
+  assert.equal(ritualScene.stallTimeoutMs, 2500);
+  assert.equal(f.node('ritual-sound').textContent, '聲音：開');
   assert.equal(f.node('consult').dataset.ritual, 'cinema');
   assert.equal(f.node('scene-media').dataset.ritual, 'cinema');
   const cinemaPlays = f.count().plays;
@@ -263,6 +279,7 @@ test('Phase 1 v0.28.0 dual-video visit: zero cover preload -> t>=18s Video B pre
   assert.equal(f.count().plays, cinemaPlays + 1, 'cinema ritual resumes playback on visibilitychange');
 
   f.pick('田宅');
+  const unloadsBeforeBook = f.count().unloads;
   f.deliver({
     chart: { fiveElementsClass: '土五局' },
     input: { year: 1995, month: 8, day: 15, time: '09:30', gender: 'male' },
@@ -272,6 +289,8 @@ test('Phase 1 v0.28.0 dual-video visit: zero cover preload -> t>=18s Video B pre
   assert.equal(f.node('top').hidden, false);
   assert.equal(f.node('threshold').hidden, true, 'reading view hides backdrop stage');
   assert.equal(f.count().pauses, pausesBefore + 2);
+  assert.equal(f.count().unloads, unloadsBeforeBook + 1, 'showBook unloads ritual video immediately');
+  assert.equal(f.mutedCalls.at(-1), true, 'showBook mutes ritual audio immediately (0ms leftover)');
 
   const playsBeforeFinish = f.count().plays;
   f.node('finish').handlers.click();
@@ -480,8 +499,106 @@ test('Phase 1 v0.28.0 page and styles preserve strict CSP hygiene, locked copy, 
   const shortScreenBlock = visitCss.match(/@media\(max-height:600px\)\{[\s\S]*?\n\}/)?.[0] || '';
   assert.match(shortScreenBlock, /\.btn-luopan\{min-height:48px;/);
   assert.doesNotMatch(shortScreenBlock, /min-height:44px|font-size:12px|font-size:21px|font-size:11\.5px/);
+  assert.match(visitCss, /\.ritual-actions\{\s*display:flex;align-items:center;gap:6px;flex-shrink:0;/);
+  assert.match(visitCss, /\.ritual-sound,\.ritual-skip\{/);
   assert.match(shortScreenBlock, /translateY\(-7%\)/);
   assert.match(shortScreenBlock, /max-height:57dvh/);
+});
+
+test('Phase 2 v0.29.0 cinema ritual: zero-flash Video B handoff, sound inheritance, allowMutedFallback, bidirectional sound toggle, instant audio cutoff on skip/book, and reduced-motion 0 MP4', () => {
+  // 1. Entering cinema ritual from career-setup keeps Video B active until Video A emits playing (after rVFC/double-rAF)
+  {
+    const f = visit();
+    f.meet();
+    f.loopCallbacks().onVisible();
+    f.paint('<h2 id="dialog-title">留低出生時間</h2>', 'career-setup');
+    const unloadsBeforeRitual = f.loopEvents.filter(([e]) => e === 'unload').length;
+
+    f.paint('<section id="ritual-stage"><button id="ritual-sound" data-action="ritual-sound-toggle"></button><h2 id="dialog-title">起卦</h2></section>', 'career-ritual');
+    assert.equal(f.loopEvents.filter(([e]) => e === 'unload').length, unloadsBeforeRitual, 'must NOT unload Video B before Video A first frame is decoded');
+    const ritualScene = f.scenes.at(-1);
+    assert.equal(ritualScene.id, 'ritual');
+    assert.equal(ritualScene.src, 'assets/tea-ritual-spell.mp4');
+    assert.equal(ritualScene.waitForFirstFrame, true);
+    assert.equal(ritualScene.muted, false);
+    assert.equal(ritualScene.allowMutedFallback, true);
+    assert.equal(ritualScene.firstFrameTimeoutMs, 2500);
+    assert.equal(ritualScene.stallTimeoutMs, 2500);
+    assert.equal(f.node('beat-caption').hidden, true, 'zero double subtitles during ritual');
+    assert.equal(f.node('beat-caption-text').textContent, '');
+
+    // Once Video A paints first frame -> onState playing -> Video B unloads with 0 flash
+    f.callbacks().onState({ id: 'ritual', state: 'playing' });
+    assert.equal(f.loopEvents.filter(([e]) => e === 'unload').length, unloadsBeforeRitual + 1, 'unloads Video B right after Video A paints first frame');
+
+    // Browser blocks unmuted ritual -> onAudioFallback updates ritual sound toggle to 聲音：關; click re-enables sound
+    f.callbacks().onAudioFallback({ id: 'ritual' });
+    assert.equal(f.node('ritual-sound').textContent, '聲音：關');
+    assert.equal(f.node('ritual-sound').getAttribute('aria-pressed'), 'false');
+    f.clickRitualSound();
+    assert.equal(f.node('ritual-sound').textContent, '聲音：開');
+    assert.equal(f.node('ritual-sound').getAttribute('aria-pressed'), 'true');
+    assert.equal(f.mutedCalls.at(-1), false);
+
+    // User mutes during ritual -> syncs bidirectionally with soundEnabled (reflected on cover toggle after returning home)
+    f.clickRitualSound();
+    assert.equal(f.node('ritual-sound').textContent, '聲音：關');
+    assert.equal(f.node('ritual-sound').getAttribute('aria-pressed'), 'false');
+    assert.equal(f.mutedCalls.at(-1), true);
+    assert.equal(f.node('sound-toggle').textContent, '入座聲：關');
+
+    // Opening book (skip-ritual or 8.1s reveal) immediately mutes, pauses and unloads ritual video
+    const pausesBefore = f.count().pauses;
+    const unloadsBefore = f.count().unloads;
+    f.deliver({
+      chart: { fiveElementsClass: '水二局' },
+      input: { year: 1995, month: 8, day: 15, time: '09:30', gender: 'male' },
+      alias: '阿澄', question: '', subject: '家庭', reply: '同盤', offer: true
+    });
+    assert.equal(f.mutedCalls.at(-1), true);
+    assert.equal(f.count().pauses, pausesBefore + 1);
+    assert.equal(f.count().unloads, unloadsBefore + 1);
+    assert.equal(f.node('top').hidden, false);
+
+    // Returning home preserves muted preference synced from ritual toggle
+    f.node('finish').handlers.click();
+    assert.equal(f.node('sound-toggle').textContent, '入座聲：關');
+  }
+
+  // 2. Pre-muting on cover carries muted=true into ritual and initializes #ritual-sound to 聲音：關; timeout degrades smoothly without blocking showBook
+  {
+    const f = visit();
+    f.node('sound-toggle').handlers.click();
+    assert.equal(f.node('sound-toggle').textContent, '入座聲：關');
+    f.meet();
+    f.loopCallbacks().onVisible();
+    const unloadsBefore = f.loopEvents.filter(([e]) => e === 'unload').length;
+    f.paint('<section id="ritual-stage"><button id="ritual-sound" data-action="ritual-sound-toggle"></button><h2 id="dialog-title">起卦</h2></section>', 'career-ritual');
+    assert.equal(f.scenes.at(-1).muted, true, 'ritual inherits pre-muted soundEnabled=false');
+    assert.equal(f.node('ritual-sound').textContent, '聲音：關');
+    assert.equal(f.node('ritual-sound').getAttribute('aria-pressed'), 'false');
+    // Timeout degrades cleanly by unloading Video B onto static poster without blocking showBook
+    f.callbacks().onState({ id: 'ritual', state: 'timeout' });
+    assert.equal(f.loopEvents.filter(([e]) => e === 'unload').length, unloadsBefore + 1);
+    f.deliver({
+      chart: { fiveElementsClass: '火六局' },
+      input: { year: 1995, month: 8, day: 15, time: '09:30', gender: 'male' },
+      alias: '阿澄', question: '', subject: '家庭', reply: '同盤', offer: true
+    });
+    assert.equal(f.node('top').hidden, false);
+  }
+
+  // 3. prefers-reduced-motion: reduce strictly issues 0 MP4/audio requests on ritual
+  {
+    const f = visit({ reduced: true });
+    f.meet();
+    const scenesBefore = f.scenes.length;
+    const playsBefore = f.count().plays;
+    f.paint('<section id="ritual-stage"><button id="ritual-sound" data-action="ritual-sound-toggle"></button><h2 id="dialog-title">起卦</h2></section>', 'career-ritual');
+    assert.equal(f.scenes.length, scenesBefore, 'reduced motion never sets ritual MP4 scene');
+    assert.equal(f.count().plays, playsBefore, 'reduced motion never plays ritual MP4/audio');
+    assert.equal(f.loopEvents.filter(([e]) => e === 'preload' || e === 'activate').length, 0);
+  }
 });
 
 test('Plan A entry preloads seat-push-tea-end.jpg behind playing video, waits on natural end if needed, and seats immediately on skip', async () => {
@@ -546,7 +663,7 @@ test('Plan A entry preloads seat-push-tea-end.jpg behind playing video, waits on
     doorVideo: 'assets/cover-tea-fan-loop.mp4',
     entryVideo: 'assets/entry-push-tea.mp4',
     seatLoopVideo: 'assets/seat-watching-loop.mp4',
-    ritualVideo: 'assets/tea-ritual-ink.mp4',
+    ritualVideo: 'assets/tea-ritual-spell.mp4',
     doorPoster: 'assets/cover-tea-fan-poster.jpg',
     seatPoster: 'assets/seat-push-tea-end.jpg'
   };
@@ -571,6 +688,9 @@ test('Plan A entry preloads seat-push-tea-end.jpg behind playing video, waits on
     TEAROOM_ENTRY_STALL_TIMEOUT_MS: 2500,
     TEAROOM_ENTRY_MAX_DURATION_MS: 38000,
     TEAROOM_ENTRY_HAS_EMBEDDED_SUBTITLES: true,
+    TEAROOM_RITUAL_FIRST_FRAME_TIMEOUT_MS: 2500,
+    TEAROOM_RITUAL_STALL_TIMEOUT_MS: 2500,
+    TEAROOM_RITUAL_MAX_DURATION_MS: 9500,
     TEAROOM_SEAT_LOOP_PRELOAD_AT_S: 18,
     TEAROOM_SKIP_HANDOFF_TIMEOUT_MS: 800,
     TEAROOM_ENTRY_BEATS: PLAN_A_BEATS,

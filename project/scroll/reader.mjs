@@ -1,4 +1,4 @@
-import { attachLoopVideo, attachSceneSequence, TEAROOM_ENTRY_ANNOUNCE, TEAROOM_ENTRY_BEATS, TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS, TEAROOM_ENTRY_HAS_EMBEDDED_SUBTITLES, TEAROOM_ENTRY_MAX_DURATION_MS, TEAROOM_ENTRY_PLAYBACK_RATE, TEAROOM_ENTRY_STALL_TIMEOUT_MS, TEAROOM_FALLBACK_SEAT_ANNOUNCE, TEAROOM_IDLE_ANNOUNCE, TEAROOM_RITUAL_ANNOUNCE, TEAROOM_SEAT_ANNOUNCE, TEAROOM_SEAT_LOOP_PRELOAD_AT_S, TEAROOM_SKIP_HANDOFF_TIMEOUT_MS } from '../motion/motion.mjs';
+import { attachLoopVideo, attachSceneSequence, TEAROOM_ENTRY_ANNOUNCE, TEAROOM_ENTRY_BEATS, TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS, TEAROOM_ENTRY_HAS_EMBEDDED_SUBTITLES, TEAROOM_ENTRY_MAX_DURATION_MS, TEAROOM_ENTRY_PLAYBACK_RATE, TEAROOM_ENTRY_STALL_TIMEOUT_MS, TEAROOM_FALLBACK_SEAT_ANNOUNCE, TEAROOM_IDLE_ANNOUNCE, TEAROOM_RITUAL_ANNOUNCE, TEAROOM_RITUAL_FIRST_FRAME_TIMEOUT_MS, TEAROOM_RITUAL_MAX_DURATION_MS, TEAROOM_RITUAL_STALL_TIMEOUT_MS, TEAROOM_SEAT_ANNOUNCE, TEAROOM_SEAT_LOOP_PRELOAD_AT_S, TEAROOM_SKIP_HANDOFF_TIMEOUT_MS } from '../motion/motion.mjs';
 import { attachZiwei } from '../ziwei.js';
 import { attachResult, guardGrowthOffer } from './result.mjs';
 import { READING_TOPICS } from './chart.mjs';
@@ -14,7 +14,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const results = attachResult(report);
 const posterPreloads = new Map();
 const POSTER_READY_TIMEOUT_MS = 1500;
-let phase = 'home', soundEnabled = true, entryAudioMutedByBrowser = false, entryToken = 0, seatingPending = false, seatWaitDone = false;
+let phase = 'home', soundEnabled = true, entryAudioMutedByBrowser = false, ritualAudioMutedByBrowser = false, entryToken = 0, seatingPending = false, seatWaitDone = false;
 let seatLoopPreloaded = false, handoffMode = '', handoffTimer;
 
 function clearHandoffTimer() {
@@ -113,6 +113,17 @@ function syncSoundToggle() {
   soundToggle.textContent = soundEnabled ? '入座聲：開' : '入座聲：關';
 }
 
+function syncRitualSoundToggle() {
+  const ritualSound = byId('ritual-sound');
+  if (!ritualSound) return;
+  const audible = soundEnabled && !ritualAudioMutedByBrowser;
+  ritualSound.setAttribute('aria-pressed', String(audible));
+  ritualSound.setAttribute('aria-label', ritualAudioMutedByBrowser
+    ? '瀏覽器暫時靜音播放起卦片，撳一下嘗試開聲'
+    : (audible ? '起卦聲音已開啟，撳一下靜音' : '起卦已靜音，撳一下開聲'));
+  ritualSound.textContent = audible ? '聲音：開' : '聲音：關';
+}
+
 function setCaption(text = '', announce = '') {
   const suppressOverlay = Boolean(TEAROOM_ENTRY_HAS_EMBEDDED_SUBTITLES) || threshold.dataset.embeddedSubtitles === 'true';
   const overlayText = suppressOverlay ? '' : text;
@@ -137,6 +148,7 @@ function syncThresholdStage(stageName, announce = '') {
 }
 
 function paintStep(html, step) {
+  const wasCinemaRitual = dialog.dataset.ritual === 'cinema';
   dialog.dataset.phase = step;
   media.dataset.consultPhase = step;
   content.innerHTML = '<div class="step-copy">' + html + '</div>';
@@ -147,15 +159,22 @@ function paintStep(html, step) {
   } else {
     dialog.removeAttribute('data-ritual');
     media.removeAttribute('data-ritual');
+    if (wasCinemaRitual) {
+      ritualAudioMutedByBrowser = false;
+      player.setMuted(true);
+      player.pause();
+      player.unload?.();
+    }
   }
   const title = byId('dialog-title');
   title.tabIndex = -1;
   dialog.scrollTop = panel.scrollTop = 0;
   title.focus({ preventScroll: true });
-  if (isCinemaRitual && stage.dataset.ritualVideo) {
+  if (isCinemaRitual && stage.dataset.ritualVideo && !reducedMotion?.matches) {
     clearHandoffTimer();
     handoffMode = '';
-    seatLoop?.unload();
+    ritualAudioMutedByBrowser = false;
+    syncRitualSoundToggle();
     poster.alt = TEAROOM_RITUAL_ANNOUNCE;
     if (sceneLive) sceneLive.textContent = TEAROOM_RITUAL_ANNOUNCE;
     if (player.setScene({
@@ -164,15 +183,24 @@ function paintStep(html, step) {
       poster: stage.dataset.seatPoster,
       loop: false,
       preserveFrame: false,
-      muted: true
+      waitForFirstFrame: true,
+      muted: !soundEnabled,
+      allowMutedFallback: true,
+      firstFrameTimeoutMs: TEAROOM_RITUAL_FIRST_FRAME_TIMEOUT_MS,
+      stallTimeoutMs: TEAROOM_RITUAL_STALL_TIMEOUT_MS,
+      maxDurationMs: TEAROOM_RITUAL_MAX_DURATION_MS
     }) && !document.hidden) {
       void player.play();
     }
   } else if (step === 'career-ritual') {
     clearHandoffTimer();
     handoffMode = '';
+    ritualAudioMutedByBrowser = false;
+    syncRitualSoundToggle();
     seatLoop?.unload();
+    player.setMuted(true);
     player.pause();
+    player.unload?.();
   }
 }
 
@@ -187,9 +215,12 @@ function showBook(reading) {
   byId('visit-answer').textContent = '九爺：' + reply;
   clearHandoffTimer();
   handoffMode = '';
+  ritualAudioMutedByBrowser = false;
   phase = 'reading';
   seatLoop?.unload();
+  player.setMuted(true);
   player.pause();
+  player.unload?.();
   dialog.close();
   threshold.hidden = true;
   content.replaceChildren();
@@ -202,6 +233,21 @@ function showBook(reading) {
 
 const ask = attachZiwei(dialog, content, paintStep, showBook);
 content.addEventListener('click', event => {
+  const ritualSoundBtn = event.target?.closest?.('button[data-action="ritual-sound-toggle"]');
+  if (ritualSoundBtn?.dataset?.action === 'ritual-sound-toggle' && phase === 'consult' && dialog.dataset.phase === 'career-ritual' && dialog.dataset.ritual === 'cinema') {
+    if (ritualAudioMutedByBrowser) {
+      soundEnabled = true;
+      ritualAudioMutedByBrowser = false;
+      player.setMuted(false);
+    } else {
+      soundEnabled = !soundEnabled;
+      ritualAudioMutedByBrowser = false;
+      player.setMuted(!soundEnabled);
+    }
+    syncRitualSoundToggle();
+    syncSoundToggle();
+    return;
+  }
   const trigger = event.target?.closest?.('button[data-ziwei="rpg-topic"],button[data-ziwei="focus"]');
   const topic = trigger?.dataset?.palace;
   if (phase === 'consult' && ['rpg-topic', 'career-setup'].includes(dialog.dataset.phase) && Object.hasOwn(TOPIC_CODE, topic)) {
@@ -339,6 +385,11 @@ const player = attachSceneSequence(video, poster, {
   onState({ id, state }) {
     if (id === 'entry' && state === 'playing') stageSeatPosterBehindVideo(entryToken);
     if (id === 'entry' && ['error', 'blocked', 'reduced'].includes(state)) meet('fallback');
+    if (id === 'ritual' && phase === 'consult' && dialog.dataset.phase === 'career-ritual') {
+      if (state === 'playing' || ['error', 'blocked', 'timeout', 'reduced'].includes(state)) {
+        seatLoop?.unload();
+      }
+    }
   },
   onProgress({ id, currentTime }) {
     if (id !== 'entry' || phase !== 'entering' || seatLoopPreloaded || reducedMotion?.matches) return;
@@ -358,9 +409,15 @@ const player = attachSceneSequence(video, poster, {
     setCaption(beat?.caption || '', beat?.announce || '');
   },
   onAudioFallback({ id }) {
-    if (id !== 'entry' || phase !== 'entering') return;
-    entryAudioMutedByBrowser = true;
-    syncSoundToggle();
+    if (id === 'entry' && phase === 'entering') {
+      entryAudioMutedByBrowser = true;
+      syncSoundToggle();
+      return;
+    }
+    if (id === 'ritual' && phase === 'consult' && dialog.dataset.phase === 'career-ritual') {
+      ritualAudioMutedByBrowser = true;
+      syncRitualSoundToggle();
+    }
   }
 });
 
@@ -373,6 +430,7 @@ function home(animate = true) {
   seatingPending = false;
   seatWaitDone = false;
   entryAudioMutedByBrowser = false;
+  ritualAudioMutedByBrowser = false;
   phase = 'home';
   syncSoundToggle();
   seatLoop?.unload();
@@ -484,8 +542,10 @@ byId('finish').addEventListener('click', () => {
 
 function resumeScene() {
   if (document.hidden) return;
-  if ((phase === 'home' && stage.dataset.doorVideo) || phase === 'entering' || (phase === 'consult' && dialog.dataset.phase === 'career-ritual' && dialog.dataset.ritual === 'cinema')) {
+  if ((phase === 'home' && stage.dataset.doorVideo) || phase === 'entering' || (phase === 'consult' && dialog.dataset.phase === 'career-ritual' && dialog.dataset.ritual === 'cinema' && !reducedMotion?.matches)) {
     void player.play();
+  } else if (phase === 'consult' && dialog.dataset.phase === 'career-ritual') {
+    seatLoop?.unload();
   } else if (phase === 'consult' && dialog.dataset.phase !== 'career-ritual') {
     if (reducedMotion?.matches) seatLoop?.unload();
     else if (seatLoop?.isActive?.()) void seatLoop.resume();

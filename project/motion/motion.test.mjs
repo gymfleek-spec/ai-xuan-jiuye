@@ -12,6 +12,10 @@ import {
   TEAROOM_ENTRY_MAX_DURATION_MS,
   TEAROOM_ENTRY_PLAYBACK_RATE,
   TEAROOM_ENTRY_STALL_TIMEOUT_MS,
+  TEAROOM_RITUAL_ANNOUNCE,
+  TEAROOM_RITUAL_FIRST_FRAME_TIMEOUT_MS,
+  TEAROOM_RITUAL_MAX_DURATION_MS,
+  TEAROOM_RITUAL_STALL_TIMEOUT_MS,
   TEAROOM_SEAT_LOOP_PRELOAD_AT_S,
   TEAROOM_SKIP_FADE_MS,
   TEAROOM_SKIP_HANDOFF_TIMEOUT_MS,
@@ -816,6 +820,132 @@ test('Phase 1 v0.28.0: onProgress fires cleanly for t>=18s preload (suppressed w
   assert.equal(frameHold.classList.contains('is-skip-fade'), false);
 
   player.destroy();
+});
+
+test('Phase 2 v0.29.0: waitForFirstFrame delays playing state until rVFC/double-rAF, protects 2.5s first-frame/stall timeouts, supports ritual muted fallback and unload() cuts audio at 0ms', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  assert.equal(TEAROOM_RITUAL_FIRST_FRAME_TIMEOUT_MS, 2500);
+  assert.equal(TEAROOM_RITUAL_STALL_TIMEOUT_MS, 2500);
+  assert.equal(TEAROOM_RITUAL_MAX_DURATION_MS, 9500);
+  assert.match(TEAROOM_RITUAL_ANNOUNCE, /玄展開黑金摺扇/);
+
+  // 1. waitForFirstFrame holds playing notification until first video frame is presented via rVFC, then unload() mutes/pauses/clears src immediately
+  {
+    const { video, states, completions, player } = fixture(false, true);
+    player.setScene({
+      id: 'ritual',
+      src: 'tea-ritual-spell.mp4',
+      poster: 'seat-push-tea-end.jpg',
+      loop: false,
+      preserveFrame: false,
+      waitForFirstFrame: true,
+      muted: false,
+      allowMutedFallback: true,
+      firstFrameTimeoutMs: TEAROOM_RITUAL_FIRST_FRAME_TIMEOUT_MS,
+      stallTimeoutMs: TEAROOM_RITUAL_STALL_TIMEOUT_MS,
+      maxDurationMs: TEAROOM_RITUAL_MAX_DURATION_MS
+    });
+    assert.equal(await player.play(), true);
+    assert.equal(video.hidden, false, 'video element unhides underneath Video B so rVFC can fire');
+    assert.equal(video.muted, false, 'inherits unmuted sound preference');
+    assert.equal(states.at(-1).state, 'loading', 'does not emit playing before first decoded frame is painted');
+    video.presentFrame();
+    assert.deepEqual(states.at(-1), { id: 'ritual', state: 'playing' });
+    // Instant unload (e.g. skip-ritual or 8.1s showBook) cuts audio, pauses, clears src and timers with 0ms leftover
+    player.unload();
+    assert.equal(video.muted, true);
+    assert.equal(video.paused, true);
+    assert.equal(video.src, '');
+    assert.equal(video.hidden, true);
+    t.mock.timers.tick(10000);
+    assert.equal(completions.length, 0, 'unloaded ritual never fires stale timeout/ended completions');
+    player.destroy();
+  }
+
+  // 2. Fallback double-rAF path when requestVideoFrameCallback is absent
+  {
+    const { video, document, states, player } = fixture(false, false);
+    const rafs = [];
+    video.requestVideoFrameCallback = undefined;
+    document.defaultView.requestAnimationFrame = fn => { rafs.push(fn); return rafs.length; };
+    document.defaultView.cancelAnimationFrame = id => { rafs[id - 1] = null; };
+    player.setScene({
+      id: 'ritual',
+      src: 'tea-ritual-spell.mp4',
+      poster: 'seat-push-tea-end.jpg',
+      loop: false,
+      waitForFirstFrame: true,
+      muted: false,
+      allowMutedFallback: true,
+      firstFrameTimeoutMs: TEAROOM_RITUAL_FIRST_FRAME_TIMEOUT_MS,
+      stallTimeoutMs: TEAROOM_RITUAL_STALL_TIMEOUT_MS
+    });
+    await player.play();
+    assert.equal(states.at(-1).state, 'loading');
+    rafs.shift()();
+    assert.equal(states.at(-1).state, 'loading', 'waits for second rAF before announcing painted frame');
+    rafs.shift()();
+    assert.deepEqual(states.at(-1), { id: 'ritual', state: 'playing' });
+    player.destroy();
+  }
+
+  // 3. 2.5s first-frame decode timeout degrades cleanly when rVFC never arrives
+  {
+    const { video, states, completions, player } = fixture(false, false);
+    player.setScene({
+      id: 'ritual',
+      src: 'tea-ritual-spell.mp4',
+      poster: 'seat-push-tea-end.jpg',
+      loop: false,
+      waitForFirstFrame: true,
+      muted: false,
+      allowMutedFallback: true,
+      firstFrameTimeoutMs: TEAROOM_RITUAL_FIRST_FRAME_TIMEOUT_MS,
+      stallTimeoutMs: TEAROOM_RITUAL_STALL_TIMEOUT_MS
+    });
+    await player.play();
+    t.mock.timers.tick(2499);
+    assert.equal(completions.length, 0);
+    t.mock.timers.tick(1);
+    assert.deepEqual(completions, [{ id: 'ritual', reason: 'timeout' }]);
+    assert.equal(states.at(-1).state, 'timeout');
+    assert.equal(video.muted, true);
+    assert.equal(video.src, '');
+    player.destroy();
+  }
+
+  // 4. NotAllowedError during unmuted ritual falls back to muted playback without blocking
+  {
+    const { video, states, audioFallbacks, player } = fixture(false, false);
+    player.setScene({
+      id: 'ritual',
+      src: 'tea-ritual-spell.mp4',
+      poster: 'seat-push-tea-end.jpg',
+      loop: false,
+      waitForFirstFrame: true,
+      muted: false,
+      allowMutedFallback: true,
+      firstFrameTimeoutMs: TEAROOM_RITUAL_FIRST_FRAME_TIMEOUT_MS,
+      stallTimeoutMs: TEAROOM_RITUAL_STALL_TIMEOUT_MS
+    });
+    let attempt = 0;
+    video.play = () => {
+      ++video.playCalls;
+      ++attempt;
+      if (attempt === 1) return Promise.reject(Object.assign(new Error('blocked'), { name: 'NotAllowedError' }));
+      video.currentSrc = video.src;
+      video.duration = 8.0;
+      video.readyState = 4;
+      video.paused = false;
+      return Promise.resolve();
+    };
+    assert.equal(await player.play(), true);
+    assert.equal(video.muted, true);
+    assert.deepEqual(audioFallbacks, [{ id: 'ritual' }]);
+    video.presentFrame();
+    assert.deepEqual(states.at(-1), { id: 'ritual', state: 'playing' });
+    player.destroy();
+  }
 });
 
 test('source boundary: no form, chart, router, storage, polling, DOM creation or data/blob URLs', () => {

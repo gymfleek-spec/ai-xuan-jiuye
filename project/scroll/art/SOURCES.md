@@ -1,3 +1,15 @@
+# 0.29.0｜Phase 2 中式魔法起盤特效＋版 A 粵語配音（`tea-ritual-spell.mp4`）
+
+保持 Phase 1（`v0.28.2`）雙影片固定舞台與 `seat-watching-loop.mp4` 零回歸，依 `v028-continuity-plan/visual-motion-plan.md` §2 及 `v028-continuity-plan/spell-vo-spec.md` §2 接入 8.00 秒中式魔法起盤特效片 `assets/tea-ritual-spell.mp4`（來源 `v028-continuity-plan/assets/tea-ritual-spell.mp4`，Google Flow Omni 1.2 Flash 生成＋FFmpeg 兩段式響度與尾段收暗封裝；`720×1280`、`24fps`、`8.000s`、192 格、H.264 High `yuv420p`、`+faststart`、`2,412,583 B`／`2.30 MiB`；音軌 `48000 Hz` 立體聲 AAC `128 kbps`、`-16.2 LUFS`、True Peak `-1.7 dBTP`、尾 `0.35s` 平滑淡出並收暗至 `#0d1211`；第 0 格對齊 `seat-watching-loop.mp4` SSIM `0.9772`；內含主選版 A 粵語配音與中式法術音效，0 硬字幕、0 亂碼字）。前端實作起盤零閃交棒（`Video B` 托底至 `Video A` 首格經 `requestVideoFrameCallback`／雙 `rAF` 確認上屏後再卸載）、`2.5s` 解碼／卡播逾時保護、繼承 `soundEnabled`＋`allowMutedFallback: true`、`.ritual-top` 輕量聲音切換掣（雙向同步）、略過／`8.1s` 開卷即時靜音暫停卸載清音、更新 `.ritual-lead` 為「玄展扇起卦，校準生辰星位……」，並清理 `public-preview/` 中不再引用之舊 `assets/tea-ritual-ink.mp4`，維持 0 雙字幕與 `prefers-reduced-motion: reduce` 嚴格 0 MP4／0 音頻請求。
+
+| 檔案 | 對應階段與來源說明 | 尺寸／時長 | 檔案體積 | SHA-256（前 16 碼） |
+| --- | --- | --- | --- | --- |
+| `assets/tea-ritual-spell.mp4` | Phase 2 中式魔法起盤特效＋版 A 粵語配音（來源 `v028-continuity-plan/assets/tea-ritual-spell.mp4`，`24fps`、192 格、H.264 High `yuv420p`＋`48kHz` 立體聲 AAC `128 kbps`、`-16.2 LUFS`、`-1.7 dBTP`、`+faststart`、首格對齊 SSIM `0.9772`、0 硬字幕） | 720 × 1280 ／ 8.00s | 2,412,583 bytes（2.30 MiB） | `071b903d6ff9cd88` |
+| `assets/seat-watching-loop.mp4` | 沿用 `v0.28.2` Phase 1 遮罩精修柔和薄茶煙無縫循環片（原檔不變） | 720 × 1280 ／ 8.00s | 899,654 bytes（0.86 MiB） | `fc1cc1529885f1a8` |
+| `assets/entry-push-tea.mp4` | 沿用 `v0.27.1` 高清 29.92 秒雨夜石級開場片（原檔不變） | 720 × 1280 ／ 29.92s | 10,447,462 bytes（9.96 MiB） | `b1aea4e0392bbb27` |
+| `assets/seat-push-tea-end.jpg` | 沿用 `v0.27.1` 末格入座定鏡靜圖與減少動態／冷網托底圖（原檔不變） | 720 × 1280 | 117,869 bytes（115.1 KB） | `481442b975664083` |
+| `assets/cover-tea-fan-loop.mp4` | 沿用 `v0.26.8` 30.00 秒 R2 高清銳化 1080p 動態封面片（原檔不變） | 1080 × 1920 ／ 30.00s | 8,884,413 bytes（8.47 MiB） | `e9b00ddd564f7994` |
+
 # 0.28.2｜Phase 1 單檔置換：0 點數遮罩精修清零螺旋茶煙循環片（`seat-watching-loop.mp4`）
 
 維持 `v0.28.0`／`v0.28.1` 前端邏輯、`reading.js` 與 `reading.css` 逐位元不變，單檔置換以 0 點數於既有 `cand4` 遮罩精修之循環片 `assets/seat-watching-loop.mp4`（來源 `v028-continuity-plan/assets/seat-watching-loop.mp4`，取全片 5% 時域低分位還原原始清晰合扇／玄手／暗袍背景，並於杯口至合扇下方 `y=875..1102` 疊加 192 格精準週期柔和薄茶氣，零螺旋／「@」形煙霧、合扇無遮，完整保留玄與九爺眨眼、雨窗、暖燈與原色域；`720×1280`、`24fps`、`8.000s`、192 格、H.264 `yuv420p`、0 音軌、`+faststart` `moov@32 < mdat@3072`、`899,654 B`／`0.86 MiB`，原生 YUV 首尾 SSIM `0.9908`、亮度相對差 `0.362%`）。

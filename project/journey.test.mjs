@@ -841,8 +841,10 @@ test('integrated tea room: v0.22.0 cinema ritual shows real-chart 3 Chinese phra
     f.ask('點樣同上司傾升職？');
     assert.equal(f.phase, 'career-ritual');
     assert.match(f.html, /id="ritual-stage"[^>]*data-ritual-cinema/);
+    assert.match(f.html, /class="ritual-actions"><button[^>]*id="ritual-sound"[^>]*data-action="ritual-sound-toggle"[^>]*>聲音：開<\/button>/);
     assert.match(f.html, /data-ziwei="skip-ritual"/);
-    assert.match(f.nodes['ritual-lead'].textContent, /阿澄/);
+    assert.match(f.nodes['ritual-lead'].textContent, /阿澄 · 玄展扇起卦，校準生辰星位……/);
+    assert.doesNotMatch(f.nodes['ritual-lead'].textContent, /玄收扇起卦/);
     assert.match(f.nodes['ritual-line-1'].textContent, /土五局|水二局|木三局|金四局|火六局/);
     assert.match(f.nodes['ritual-line-2'].textContent, /官祿宮見武曲/);
     assert.match(f.nodes['ritual-line-3'].textContent, /邊步先值得用力/);

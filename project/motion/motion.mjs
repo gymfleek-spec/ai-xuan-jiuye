@@ -5,7 +5,7 @@ export const TEAROOM_IDLE_ANNOUNCE = '雨夜九巷茶室暖燈下，玄手持展
 export const TEAROOM_ENTRY_ANNOUNCE = '雨夜沿燈籠石級行落九巷，推開暖燈木門步入茶室，玄輕推青花熱茶，邀請你坐低揀一件心事。';
 export const TEAROOM_SEAT_ANNOUNCE = '青花熱茶已經推到你面前，玄與戴綠玉墜嘅灰狐九爺喺九巷茶室木枱前靜候你揀一件心事。';
 export const TEAROOM_FALLBACK_SEAT_ANNOUNCE = '九巷茶室暖燈下，玄與戴綠玉墜嘅灰狐九爺坐喺木枱前，靜候你揀一件心事。';
-export const TEAROOM_RITUAL_ANNOUNCE = '玄收起黑金摺扇，茶煙化作水墨流金托起古銅紫微羅盤；九爺轉頭凝望，胸前綠玉墜亮起翡翠靈光。';
+export const TEAROOM_RITUAL_ANNOUNCE = '玄展開黑金摺扇結印起卦，茶煙化作水墨流金托起古銅紫微星盤；九爺仰首凝望，胸前綠玉墜亮起翡翠靈光。';
 
 export const TEAROOM_ENTRY_PLAYBACK_RATE = 1;
 export const TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS = 6000;
@@ -15,6 +15,9 @@ export const TEAROOM_ENTRY_HAS_EMBEDDED_SUBTITLES = true;
 export const TEAROOM_SEAT_LOOP_PRELOAD_AT_S = 18;
 export const TEAROOM_SKIP_HANDOFF_TIMEOUT_MS = 800;
 export const TEAROOM_SKIP_FADE_MS = 220;
+export const TEAROOM_RITUAL_FIRST_FRAME_TIMEOUT_MS = 2500;
+export const TEAROOM_RITUAL_STALL_TIMEOUT_MS = 2500;
+export const TEAROOM_RITUAL_MAX_DURATION_MS = 9500;
 
 function resolveMediaAsset(document, value, kind) {
   if (typeof value !== 'string' || !value.trim()) throw new TypeError('A media URL is required');
@@ -143,9 +146,13 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
       cancelFrame = null;
       if (disposed || epoch !== generation || request !== ticket || !wanted || document.hidden || reduced.matches) return;
       if (video.readyState < 2) { revealFrame(); return; }
+      const hadHold = holding;
       holding = false;
-      if (scene?.holdFade === false) clearHold();
-      else fadeOutHold();
+      hasFrame = true;
+      if (hadHold) {
+        if (scene?.holdFade === false) clearHold();
+        else fadeOutHold();
+      }
       emit('playing');
     };
     if (video.requestVideoFrameCallback) {
@@ -153,8 +160,12 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
       cancelFrame = () => video.cancelVideoFrameCallback(id);
     } else {
       const view = document.defaultView;
-      let id = view.requestAnimationFrame(() => { id = view.requestAnimationFrame(ready); });
-      cancelFrame = () => view.cancelAnimationFrame(id);
+      if (typeof view?.requestAnimationFrame === 'function') {
+        let id = view.requestAnimationFrame(() => { id = view.requestAnimationFrame(ready); });
+        cancelFrame = () => view.cancelAnimationFrame?.(id);
+      } else {
+        ready();
+      }
     }
   }
   function asset(value, kind) {
@@ -200,7 +211,7 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
     if (disposed || !scene) return;
     next = reduced.matches ? 'reduced' : next;
     if (['reduced', 'skipped', 'timeout', 'error', 'blocked'].includes(next) && !keepHold) clearHold();
-    if (next === 'playing' && holding) {
+    if (next === 'playing' && (holding || (scene.waitForFirstFrame && !hasFrame))) {
       video.hidden = false;
       revealFrame();
       return;
@@ -357,6 +368,7 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
     preserveFrame = false,
     keepHold = false,
     holdFade = true,
+    waitForFirstFrame = false,
     beats = null,
     playbackRate = 1,
     muted = true,
@@ -383,6 +395,7 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
       poster: asset(image, 'image'),
       loop,
       holdFade: Boolean(holdFade),
+      waitForFirstFrame: Boolean(waitForFirstFrame),
       beats,
       playbackRate,
       muted,
@@ -495,6 +508,13 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
       return true;
     },
     pause() { if (!disposed) stop(); },
+    unload() {
+      if (disposed) return;
+      scene = null;
+      state = '';
+      lastBeatId = '';
+      unload(false);
+    },
     replay() {
       if (disposed || !scene) return Promise.resolve(false);
       const current = scene;
