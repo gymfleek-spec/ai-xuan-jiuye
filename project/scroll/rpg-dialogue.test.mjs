@@ -46,7 +46,7 @@ function rpgFixture() {
 }
 
 test('RPG_DIALOGUE preserves all 5 real topics x 3 situations x 3 followUps and sets Plan A watched/fallback intro prompts', () => {
-  const spec = JSON.parse(readFileSync('/Users/simsonpersonal/OpenBot/Shared/AI玄學/v024-comic-rpg/comic-rpg-dialogue-spec.json', 'utf8'));
+  const spec = JSON.parse(readFileSync(new URL('../../../v024-comic-rpg/comic-rpg-dialogue-spec.json', import.meta.url), 'utf8'));
   assert.equal(RPG_DIALOGUE.version, '0.27.0-plan-a-rpg-spec');
   assert.equal(RPG_DIALOGUE.intro.watched.jiuye.text, '唔使諗咁多，揀一樣先。');
   assert.equal(RPG_DIALOGUE.intro.fallback.xuan.text, '最近有咩事，令你最放唔低？');

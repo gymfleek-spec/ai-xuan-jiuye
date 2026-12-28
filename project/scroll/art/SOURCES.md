@@ -1,3 +1,14 @@
+# 0.28.1｜Phase 1 衝 100 分收尾修訂：置換柔和薄茶煙循環片（`seat-watching-loop.mp4`）與清理舊本機路徑
+
+保留 `v0.28.0` 工程面滿分（`85/85`）之雙影片固定舞台零閃切、預載與四視窗安全區前端邏輯（零前端程式改動），進行兩項收尾修訂：① 置換重抽之柔和自然薄茶氣循環片 `assets/seat-watching-loop.mp4`（來源 `v028-continuity-plan/assets/seat-watching-loop.mp4`，`720×1280`、`24fps`、`8.000s`、192 格、H.264 `yuv420p`、無音軌、`+faststart` `moov@32 < mdat@3184`、`1,635,085 B`／`1.56 MiB`，首尾格 YUV SSIM `0.9909`、亮度差 `0.126%`／相對 `0.559%`，消除中段濃霧螺旋圈、合扇清晰無遮）；② 清理本文件歷史章節 8 處及測試檔 1 處舊本機絕對路徑，確保 `project/` 內無本機帳戶路徑外洩。
+
+| 檔案 | 對應階段與來源說明 | 尺寸／時長 | 檔案體積 | SHA-256（前 16 碼） |
+| --- | --- | --- | --- | --- |
+| `assets/seat-watching-loop.mp4` | Phase 1 柔和薄茶煙無縫循環片（Google Flow Omni 1.2 Flash 以 `seat-push-tea-end.jpg` 鎖首尾幀，來源 `v028-continuity-plan/assets/seat-watching-loop.mp4`，`24fps`、192 格、無音軌、`+faststart`、YUV SSIM `0.9909`） | 720 × 1280 ／ 8.00s | 1,635,085 bytes（1.56 MiB） | `d37dae606c30b6f0` |
+| `assets/entry-push-tea.mp4` | 沿用 `v0.27.1` 高清 29.92 秒雨夜石級開場片（原檔不變，6000ms 首格逾時） | 720 × 1280 ／ 29.92s | 10,447,462 bytes（9.96 MiB） | `b1aea4e0392bbb27` |
+| `assets/seat-push-tea-end.jpg` | 沿用 `v0.27.1` 末格入座定鏡靜圖與減少動態／冷網托底圖（原檔不變） | 720 × 1280 | 117,869 bytes（115.1 KB） | `481442b975664083` |
+| `assets/cover-tea-fan-loop.mp4` | 沿用 `v0.26.8` 30.00 秒 R2 高清銳化 1080p 動態封面片（不變） | 1080 × 1920 ／ 30.00s | 8,884,413 bytes（8.47 MiB） | `e9b00ddd564f7994` |
+
 # 0.28.0｜Phase 1 雙影片固定舞台零閃切與持續循環入座背景（`seat-watching-loop.mp4`）
 
 依 Phase 1 規格（`v028-continuity-plan/visual-motion-plan.md` §1.1–§1.2）接入以 `assets/seat-push-tea-end.jpg` 首尾鎖幀生成之 8.00 秒無聲循環片 `assets/seat-watching-loop.mp4`（`720×1280`、`24fps`、192 格、H.264 `yuv420p`、無音軌、`+faststart`、`1,956,490 B`、首尾格 YUV SSIM `0.9894`、亮度差 `0.63%`）。取消 `meet()` 跨容器 DOM 搬移，於固定底層舞台設 `#scene-poster`（`z-index: 1`）、`#scene-video-a`（`z-index: 2`）、`#scene-video-b`（`z-index: 3`）及 `#scene-hold`（`z-index: 4`）；封面 `0` 預載、入場片穩播至 `t ≥ 18.0s` 背景預載 Video B、播畢 `ended` 經首格回調 `0ms` 同格交棒並於下一幀釋放 Video A；五題→1/2 情境→2/2 細節→過渡→生辰全程持續播唔重載；「直接揀問題」鎖當前格以 `220ms ease-out`（最長 `800ms` 逾時托底）柔化交棒至 `seat-watching-loop.mp4`／`seat-push-tea-end.jpg`；`prefers-reduced-motion: reduce` 全程維持 `0` MP4 請求；`320×568` 修正 `.art-frame` `translateY(-7%)` 與 `.consult-body` 上緣安全區確保四視窗玄與九爺雙眼神無遮擋。
@@ -31,7 +42,7 @@
 
 # 0.26.7｜30.00 秒 R2 自然變奏「玄三幅度輕撥眨眼＋九爺微動＋茶煙順向上飄＋雨窗」封面
 
-依用戶指定來源 `~/Downloads/Xuan-Jiuye-Cover-R2/cover-tea-fan-loop-R2.mp4` 及配套首幀 `cover-tea-fan-poster-R2.jpg`（已封存於 `v0267-cover-fan-r2/`，規格見 `Review-R2.md`）進行單資產無損替換（免重編碼）：保留原角色、固定鏡位與茶杯安全位（杯底 `y=1021px <= 1025px`），玄改為三種幅度順向輕撥共 10 輪並加入自然眨眼與呼吸微動，九爺獨立轉頭、眨眼與耳動，前景茶煙 `720/720` 順向上飄，雨窗保留玻璃內動態，兩半段不再原樣重複（`30.000s`、`720` 格、`24fps`、BT.709、無音軌、`faststart`、`2,697,953 B`，較 `v0.26.6` 減輕 `32.7%`）；同步替換第 0 格對齊靜態首幀圖（RGB MAD `1.621/255`，吻合「展開嘅黑金摺扇」讀屏描述）；CSS、19/19 核准文案、`entry-intro-v26.mp4`、`seat-end-v26.jpg` 及播片互動邏輯零改動。
+依用戶指定來源 `Xuan-Jiuye-Cover-R2/cover-tea-fan-loop-R2.mp4` 及配套首幀 `cover-tea-fan-poster-R2.jpg`（已封存於 `v0267-cover-fan-r2/`，規格見 `Review-R2.md`）進行單資產無損替換（免重編碼）：保留原角色、固定鏡位與茶杯安全位（杯底 `y=1021px <= 1025px`），玄改為三種幅度順向輕撥共 10 輪並加入自然眨眼與呼吸微動，九爺獨立轉頭、眨眼與耳動，前景茶煙 `720/720` 順向上飄，雨窗保留玻璃內動態，兩半段不再原樣重複（`30.000s`、`720` 格、`24fps`、BT.709、無音軌、`faststart`、`2,697,953 B`，較 `v0.26.6` 減輕 `32.7%`）；同步替換第 0 格對齊靜態首幀圖（RGB MAD `1.621/255`，吻合「展開嘅黑金摺扇」讀屏描述）；CSS、19/19 核准文案、`entry-intro-v26.mp4`、`seat-end-v26.jpg` 及播片互動邏輯零改動。
 
 | 檔案 | 對應階段與來源說明 | 尺寸／時長 | 檔案體積 | SHA-256（前 16 碼） |
 | --- | --- | --- | --- | --- |
@@ -87,7 +98,7 @@
 
 # 0.23.0｜v2 純香港廟街 24.00 秒無縫進店母片＋慢女聲音軌＋5 角度兩層 RPG 開場（填名打後零改動）
 
-依用戶指令保留第一版 01 號門口首頁（`tea-door-idle.mp4`、`tea-door.jpg`）並徹底剷走舊白牆黑瓦古巷及中間重播門口，換入經 Lead 抽幀覆核之 v2 純香港廟街無縫進店三件組（來源目錄 `/Users/simsonpersonal/OpenBot/Shared/AI玄學/v023-rpg-assets/`，對應字幕時間軸 `temple-street-entry-v2-subtitles.json`，SHA-256 前 16 碼 `2643704f2f9fb948`），24.00 秒無聲母片（Google Flow Omni 1.2 Flash 補拍純廟街前段 24 點數＋既有廟街橫巷＋純室內穿茶煙行近玄與九爺，尾幀精準對齊 `tea-seat.jpg`）與 24.00 秒 `zh-HK-HiuGaaiNeural` 疲憊慢女聲（`rate -4%`、`pitch -2Hz`，無沙聲 4 階濾波夜雨）100% 等長對齊，並於 `TEAROOM_ENTRY_BEATS` 逐字同步 4 句起止時間（`0.35–5.786s`、`6.136–11.964s`、`12.314–17.726s`、`18.076–23.231s`）與雙行顯示；落座後改為 5 角度 × 兩層 RPG 分支對話樹（規格來源 `/Users/simsonpersonal/OpenBot/Shared/AI玄學/v023-rpg-spec/rpg-dialogue-spec.json`），填名頁 `showAlias()` 打後零改動。
+依用戶指令保留第一版 01 號門口首頁（`tea-door-idle.mp4`、`tea-door.jpg`）並徹底剷走舊白牆黑瓦古巷及中間重播門口，換入經 Lead 抽幀覆核之 v2 純香港廟街無縫進店三件組（來源目錄 `v023-rpg-assets/`，對應字幕時間軸 `temple-street-entry-v2-subtitles.json`，SHA-256 前 16 碼 `2643704f2f9fb948`），24.00 秒無聲母片（Google Flow Omni 1.2 Flash 補拍純廟街前段 24 點數＋既有廟街橫巷＋純室內穿茶煙行近玄與九爺，尾幀精準對齊 `tea-seat.jpg`）與 24.00 秒 `zh-HK-HiuGaaiNeural` 疲憊慢女聲（`rate -4%`、`pitch -2Hz`，無沙聲 4 階濾波夜雨）100% 等長對齊，並於 `TEAROOM_ENTRY_BEATS` 逐字同步 4 句起止時間（`0.35–5.786s`、`6.136–11.964s`、`12.314–17.726s`、`18.076–23.231s`）與雙行顯示；落座後改為 5 角度 × 兩層 RPG 分支對話樹（規格來源 `v023-rpg-spec/rpg-dialogue-spec.json`），填名頁 `showAlias()` 打後零改動。
 
 | 檔案 | 對應階段與來源說明 | 尺寸／時長 | 檔案體積 | SHA-256（前 16 碼） |
 | --- | --- | --- | --- | --- |
@@ -97,7 +108,7 @@
 
 # 0.22.3｜原生 24fps 12.25 秒加長推門入場片（用戶拍板版本 2／版本 B｜茶煙引路・穿霧見玄）＋四段「心聲」心理對白
 
-依用戶拍板選用第 2 個加長版本（版本 B｜茶煙引路・穿霧見玄），免費（0 額外扣分）將 `assets/tea-entry-walkin.mp4` 換入 12.25 秒原生 24fps 純淨無字網頁母片（`/Users/simsonpersonal/OpenBot/Shared/AI玄學/entry-demos-v3/entry-long-B-goldmist-raw.mp4`，重用前 4.25s 雨巷推門並無縫續拍 8.00s 穿霧行近茶几，720 × 1280、24fps、H.264、無聲 faststart）；取消 `v0.22.2` 前端 0.72× 慢放改回 `1.0×` 原生順播，對齊 12.25 秒四段「心聲」時間軸並於 `11.6s` 主動淡出留白接玄開場白。01 號封面（`tea-door-idle.mp4`、`tea-door.jpg`）、落座片（`tea-seat-idle.mp4`、`tea-seat.jpg`）及方向 A 起卦片（`tea-ritual-ink.mp4`）零改動。
+依用戶拍板選用第 2 個加長版本（版本 B｜茶煙引路・穿霧見玄），免費（0 額外扣分）將 `assets/tea-entry-walkin.mp4` 換入 12.25 秒原生 24fps 純淨無字網頁母片（`entry-demos-v3/entry-long-B-goldmist-raw.mp4`，重用前 4.25s 雨巷推門並無縫續拍 8.00s 穿霧行近茶几，720 × 1280、24fps、H.264、無聲 faststart）；取消 `v0.22.2` 前端 0.72× 慢放改回 `1.0×` 原生順播，對齊 12.25 秒四段「心聲」時間軸並於 `11.6s` 主動淡出留白接玄開場白。01 號封面（`tea-door-idle.mp4`、`tea-door.jpg`）、落座片（`tea-seat-idle.mp4`、`tea-seat.jpg`）及方向 A 起卦片（`tea-ritual-ink.mp4`）零改動。
 
 | 檔案 | 對應階段與來源說明 | 尺寸／時長 | 檔案體積 | SHA-256（前 16 碼） |
 | --- | --- | --- | --- | --- |
@@ -105,7 +116,7 @@
 
 # 0.22.1｜單資產換裝：用戶拍板「版本 3（版本 C｜流金茶煙迎客・推門引座）」入場片
 
-依用戶明確拍板保留現有 01 號門口待機片（`assets/tea-door-idle.mp4`）與首幀海報（`assets/tea-door.jpg`）作開頁封面（零改動），免費（0 額外扣分）將入場動畫 `assets/tea-entry-walkin.mp4` 換入版本 C 純淨無字網頁母片（`/Users/simsonpersonal/OpenBot/Shared/AI玄學/entry-demos-v2/entry-v3v1-C-goldmist-raw.mp4`，Google Flow Omni 1.2 Flash Take 2，720 × 1280、24fps、8.00s、H.264、無聲 faststart）；`tea-door-idle.mp4`、`tea-door.jpg`、`tea-seat-idle.mp4`、`tea-seat.jpg`、`tea-ritual-ink.mp4` 及所有互動／安全邏輯維持零改動。
+依用戶明確拍板保留現有 01 號門口待機片（`assets/tea-door-idle.mp4`）與首幀海報（`assets/tea-door.jpg`）作開頁封面（零改動），免費（0 額外扣分）將入場動畫 `assets/tea-entry-walkin.mp4` 換入版本 C 純淨無字網頁母片（`entry-demos-v2/entry-v3v1-C-goldmist-raw.mp4`，Google Flow Omni 1.2 Flash Take 2，720 × 1280、24fps、8.00s、H.264、無聲 faststart）；`tea-door-idle.mp4`、`tea-door.jpg`、`tea-seat-idle.mp4`、`tea-seat.jpg`、`tea-ritual-ink.mp4` 及所有互動／安全邏輯維持零改動。
 
 | 檔案 | 對應階段與來源說明 | 尺寸／時長 | 檔案體積 | SHA-256（前 16 碼） |
 | --- | --- | --- | --- | --- |
@@ -195,12 +206,12 @@
 | interlude-2.webp | 1200 × 600／170,048 bytes | 2:1 俯視近景；扇軸與手指約 (60%,48%)，左邊留紙面。避免裁走下沿扇骨。 | 檯燈照住一張空白紙，玄手中嘅黑金摺扇沿對角線半開。 |
 
 ## 專案原件
-- 玄及摺扇：/Users/simsonpersonal/Documents/ChatGPT/青C/output/character_design/玄_角色設定圖_v2.png
-- 九爺毛色、輪廓及綠玉：/Users/simsonpersonal/Documents/ChatGPT/青C/output/character_design/九爺_灰狐角色設定圖_v2.png
-- 雙主角及維港場景參照：/Users/simsonpersonal/OpenBot/Shared/AI玄學/original-scene-sequence-20261116/assets/mobile-reference.png
+- 玄及摺扇：`character_design/玄_角色設定圖_v2.png`
+- 九爺毛色、輪廓及綠玉：`character_design/九爺_灰狐角色設定圖_v2.png`
+- 雙主角及維港場景參照：`original-scene-sequence-20261116/assets/mobile-reference.png`
 
 封面參照雙角色及場景；海旁橫插參照封面及九爺設定，摺扇橫插參照封面及玄設定。重新繪製，非實景攝影。
-本輪 PNG 母圖位於 /Users/simsonpersonal/.codex/generated_images/01a1eab0-5879-7791-b4a3-68f46ec7c890/：
+本輪 PNG 母圖批次代號 `generated_images/01a1eab0-5879-7791-b4a3-68f46ec7c890/`：
 - 封面：call_fc08281f169d41c7a25968ad2c1854c7.png
 - 海旁：call_9cf6c52ce20f419db882fcd76c8bfdb3.png
 - 摺扇：call_84a2c89d888f41e9af06944b9a3dc029.png

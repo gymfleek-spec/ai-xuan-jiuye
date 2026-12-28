@@ -1,8 +1,8 @@
 {
-  "version": "0.28.0",
+  "version": "0.28.1",
   "artwork": 9,
   "views": 5,
-  "bytes": 27546363,
+  "bytes": 27224958,
   "files": {
     "reading.css": "cb1e99feb6c3304529267b1b1c2bc74521ad7a968722365e6b8e441524a2e92d",
     "reading.js": "84c16d8aedccf90b1d4a885df41d87257de425b3f962812d68b3e34696a907d2",
@@ -10,14 +10,14 @@
     "THIRD_PARTY_NOTICES.txt": "4526a3a15a965dd493924833c9440aa4ec1f84950930239b7cc80186b7530dc3",
     "assets/cover-tea-fan-loop.mp4": "e9b00ddd564f7994d3de9fa9b2c6b25c4d8828094d1b7f3f93681e70777553ba",
     "assets/entry-push-tea.mp4": "b1aea4e0392bbb27728891a39c10a9172008a9c5fa5cfb005906bc7021616ad0",
-    "assets/seat-watching-loop.mp4": "1473ef4fff6a74cbf5a229dc8aefa451b0bcc32489e745e953eea9a339fbb324",
+    "assets/seat-watching-loop.mp4": "d37dae606c30b6f0804bec330667fcb389600dc2d7aae67a79e6cda0d788a73a",
     "assets/tea-ritual-ink.mp4": "edd91032a22b001c148b7017d430ecde44c571967138caf733848aae6d68a298",
     "assets/cover-tea-fan-poster.jpg": "88f9d7aadea5536eac495a7ec7bac02b4ad501e2074e80bde5f2bf1643d4af5a",
     "assets/seat-push-tea-end.jpg": "481442b975664083a3cb1e3370e2505a1c9a080a647660fbd88a2184d56e2f30",
     "assets/desk-same-room-v2.jpg": "a2dc24545c222ca43e7595b3377fa150d944c0267cb2dd3991586d11a722437e",
     "assets/jiuye-v2.png": "c84c245f23a724e0326d3773f58c44ca8beed3f3be35933c4918263f0ce63e25",
     "assets/book-seat.png": "ee57643cb7f8c548e74ff75cc01144113b0725e1e694c56cb5e26fe404e85d36",
-    "index.html": "71ab04e1596cb386496cce867d56f201574f6f29c90637b15fea9c2a586d5a8c"
+    "index.html": "69a6adacb93febc1bfa386f5bca103b92d0139e315403527caa0cf2d0fb8eab9"
   },
-  "portable_sha256": "6063bc955742717c131be3b4e631ab74adc43c1020c2f0abaea8b3ed2fc6fedf"
+  "portable_sha256": "c40e1d88ebb67a768cff5da3306d5220b59ebb89482e0535cc9c988eac266910"
 }
