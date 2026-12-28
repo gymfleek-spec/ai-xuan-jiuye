@@ -1,3 +1,14 @@
+# 0.28.2｜Phase 1 單檔置換：0 點數遮罩精修清零螺旋茶煙循環片（`seat-watching-loop.mp4`）
+
+維持 `v0.28.0`／`v0.28.1` 前端邏輯、`reading.js` 與 `reading.css` 逐位元不變，單檔置換以 0 點數於既有 `cand4` 遮罩精修之循環片 `assets/seat-watching-loop.mp4`（來源 `v028-continuity-plan/assets/seat-watching-loop.mp4`，取全片 5% 時域低分位還原原始清晰合扇／玄手／暗袍背景，並於杯口至合扇下方 `y=875..1102` 疊加 192 格精準週期柔和薄茶氣，零螺旋／「@」形煙霧、合扇無遮，完整保留玄與九爺眨眼、雨窗、暖燈與原色域；`720×1280`、`24fps`、`8.000s`、192 格、H.264 `yuv420p`、0 音軌、`+faststart` `moov@32 < mdat@3072`、`899,654 B`／`0.86 MiB`，原生 YUV 首尾 SSIM `0.9908`、亮度相對差 `0.362%`）。
+
+| 檔案 | 對應階段與來源說明 | 尺寸／時長 | 檔案體積 | SHA-256（前 16 碼） |
+| --- | --- | --- | --- | --- |
+| `assets/seat-watching-loop.mp4` | Phase 1 遮罩精修柔和薄茶煙無縫循環片（0 點數精修自 `cand4`，來源 `v028-continuity-plan/assets/seat-watching-loop.mp4`，`24fps`、192 格、無音軌、`+faststart`、YUV SSIM `0.9908`） | 720 × 1280 ／ 8.00s | 899,654 bytes（0.86 MiB） | `fc1cc1529885f1a8` |
+| `assets/entry-push-tea.mp4` | 沿用 `v0.27.1` 高清 29.92 秒雨夜石級開場片（原檔不變，6000ms 首格逾時） | 720 × 1280 ／ 29.92s | 10,447,462 bytes（9.96 MiB） | `b1aea4e0392bbb27` |
+| `assets/seat-push-tea-end.jpg` | 沿用 `v0.27.1` 末格入座定鏡靜圖與減少動態／冷網托底圖（原檔不變） | 720 × 1280 | 117,869 bytes（115.1 KB） | `481442b975664083` |
+| `assets/cover-tea-fan-loop.mp4` | 沿用 `v0.26.8` 30.00 秒 R2 高清銳化 1080p 動態封面片（不變） | 1080 × 1920 ／ 30.00s | 8,884,413 bytes（8.47 MiB） | `e9b00ddd564f7994` |
+
 # 0.28.1｜Phase 1 衝 100 分收尾修訂：置換柔和薄茶煙循環片（`seat-watching-loop.mp4`）與清理舊本機路徑
 
 保留 `v0.28.0` 工程面滿分（`85/85`）之雙影片固定舞台零閃切、預載與四視窗安全區前端邏輯（零前端程式改動），進行兩項收尾修訂：① 置換重抽之柔和自然薄茶氣循環片 `assets/seat-watching-loop.mp4`（來源 `v028-continuity-plan/assets/seat-watching-loop.mp4`，`720×1280`、`24fps`、`8.000s`、192 格、H.264 `yuv420p`、無音軌、`+faststart` `moov@32 < mdat@3184`、`1,635,085 B`／`1.56 MiB`，首尾格 YUV SSIM `0.9909`、亮度差 `0.126%`／相對 `0.559%`，消除中段濃霧螺旋圈、合扇清晰無遮）；② 清理本文件歷史章節 8 處及測試檔 1 處舊本機絕對路徑，確保 `project/` 內無本機帳戶路徑外洩。
