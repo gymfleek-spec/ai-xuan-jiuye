@@ -14,21 +14,21 @@
 @@STYLE@@
 </head>
 <body>
-<section id="threshold" data-stage="threshold" aria-label="玄與九爺九巷茶室封面">
+<section id="threshold" data-stage="threshold" data-embedded-subtitles="true" aria-label="玄與九爺九巷茶室封面">
   <header class="threshold-brand"><strong>玄與九爺</strong><span>九巷茶室 · 紫微斗數</span></header>
   <div class="threshold-controls">
-    <button class="sound-toggle" id="sound-toggle" type="button" data-action="sound-toggle" aria-pressed="true" aria-label="影片聲音已開啟，撳一下靜音">聲音：開</button>
-    <button class="skip-entry" id="skip-entry" type="button" data-action="skip-entry" aria-label="跳過30秒開場影片，直接開始睇盤" inert>直接睇盤</button>
+    <button class="sound-toggle" id="sound-toggle" type="button" data-action="sound-toggle" aria-pressed="true" aria-label="封面為靜音畫面；入座過渡預設開聲，撳一下改為靜音">入座聲：開</button>
+    <button class="skip-entry" id="skip-entry" type="button" data-action="skip-entry" aria-label="略過入場過渡，直接揀問題" inert>直接揀問題</button>
   </div>
-  <div class="film-stage" id="film-stage" data-door-video="@@TEA_DOOR_VIDEO@@" data-entry-video="@@TEA_ENTRY_VIDEO@@" data-entry-poster="@@TEA_ENTRY_POSTER@@" data-ritual-video="@@TEA_RITUAL_VIDEO@@" data-door-poster="@@TEA_DOOR@@" data-seat-poster="@@TEA_SEAT@@">
+  <div class="film-stage" id="film-stage" data-door-video="@@TEA_DOOR_VIDEO@@" data-entry-video="@@TEA_ENTRY_VIDEO@@" data-ritual-video="@@TEA_RITUAL_VIDEO@@" data-door-poster="@@TEA_DOOR@@" data-seat-poster="@@TEA_SEAT@@">
     <div class="scene-media" id="scene-media" data-stage="threshold">
       <div class="art-frame">
-        <img class="art-img" id="scene-poster" src="@@TEA_DOOR@@" width="720" height="1280" alt="雨夜九巷茶室暖燈下，玄手持展開嘅黑金摺扇坐喺木枱左邊微笑邀客，戴綠玉墜嘅灰狐九爺坐喺右邊木凳，枱前放住一杯冒煙熱茶。" fetchpriority="high">
+        <img class="art-img" id="scene-poster" src="@@TEA_DOOR@@" width="1080" height="1920" alt="雨夜九巷茶室暖燈下，玄手持展開嘅黑金摺扇坐喺木枱左邊微笑邀客，戴綠玉墜嘅灰狐九爺坐喺右邊木凳，枱前放住一杯冒煙熱茶。" fetchpriority="high">
         <video class="art-video" id="scene-video" autoplay loop muted playsinline disablepictureinpicture disableremoteplayback preload="none" aria-hidden="true" hidden></video>
         <canvas class="art-hold" id="scene-hold" aria-hidden="true" hidden></canvas>
       </div>
     </div>
-    <div class="knock" id="invitation"><p>窗外落緊雨，熱茶啱啱斟好。</p><h1>睇清命盤，搵返方向。</h1><button id="enter" class="btn-luopan" type="button" aria-label="飲杯茶，開始睇盤，播放30秒開場故事並進入紫微問盤" disabled>
+    <div class="knock" id="invitation"><p>有啲事，你可能諗咗好耐。</p><h1>明明已經好努力，點解仲係差咁啲？</h1><button id="enter" class="btn-luopan" type="button" aria-label="免費睇吓我嘅命盤，進入九巷茶室並揀選最想睇清嘅事" disabled>
       <span class="corner-bracket cb-tl" aria-hidden="true"></span>
       <span class="corner-bracket cb-tr" aria-hidden="true"></span>
       <span class="corner-bracket cb-bl" aria-hidden="true"></span>
@@ -42,11 +42,11 @@
         </g>
         <circle cx="18" cy="18" r="2" fill="#f4df9e"/>
       </svg>
-      <span class="btn-luopan-text">飲杯茶，開始睇盤</span>
+      <span class="btn-luopan-text">免費睇吓我嘅命盤</span>
       <svg class="btn-luopan-arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path d="M5 12H18M18 12L13 7M18 12L13 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
-    </button><p id="entry-foot">免費起盤試讀 · 唔使登入或付款</p><p id="viewer-help" role="status">如果撳唔到「飲杯茶，開始睇盤」，可以用手機瀏覽器重新打開呢頁。</p></div>
+    </button><p id="entry-foot">免費試讀 · 唔使登入或付款</p><p id="viewer-help" role="status">如果撳唔到「免費睇吓我嘅命盤」，可以用手機瀏覽器重新打開呢頁。</p></div>
     <div class="beat-caption" id="beat-caption" aria-hidden="true" hidden><p class="beat-caption-text" id="beat-caption-text"></p></div>
   </div>
   <p class="sr-only" id="scene-live" role="status" aria-live="polite"></p>

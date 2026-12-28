@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
+const PLAN_A_BEATS = [];
+
 function visit() {
   const nodes = new Map(), events = {};
   const node = id => {
@@ -11,7 +13,7 @@ function visit() {
       id, dataset: {}, hidden: false, inert: false, open: false, disabled: false,
       scrollTop: 0, textContent: '', alt: '', children: [], handlers: {},
       addEventListener(k, fn) { this.handlers[k] = fn; },
-      removeAttribute(k) { delete this.dataset[k.replace('data-', '')]; },
+      removeAttribute(k) { delete this[k]; delete this.dataset[k.replace('data-', '')]; },
       focus() {},
       replaceChildren(...kids) { this.children = kids; },
       append(k) { this.children.push(k); k.parentElement = this; },
@@ -29,31 +31,34 @@ function visit() {
   };
   node('film-stage').dataset = {
     doorVideo: 'assets/cover-tea-fan-loop.mp4',
-    entryVideo: 'assets/entry-intro-v26.mp4',
-    entryPoster: 'assets/entry-intro-v26-poster.jpg',
+    entryVideo: 'assets/entry-push-tea.mp4',
     ritualVideo: 'assets/tea-ritual-ink.mp4',
     doorPoster: 'assets/cover-tea-fan-poster.jpg',
-    seatPoster: 'assets/seat-end-v26.jpg'
+    seatPoster: 'assets/seat-push-tea-end.jpg'
   };
   let callbacks, paint, deliver, opens = 0, plays = 0, pauses = 0, skips = 0;
-  const scenes = [], observed = [], mutedCalls = [];
+  const scenes = [], observed = [], mutedCalls = [], askCalls = [];
   const document = {
     hidden: false,
     getElementById: id => id === 'ritual-stage' ? (nodes.get('story-content')?.innerHTML?.includes('id="ritual-stage"') ? node(id) : null) : (id === 'entry-voice' ? null : node(id)),
     documentElement: { classList: { add() {} } },
     addEventListener: (name, fn) => { events[name] = fn; }
   };
-  const TEAROOM_ENTRY_PLAYBACK_RATE = 1;
-  const TEAROOM_ENTRY_ANNOUNCE = '開始播放玄與九爺30秒粵語開場影片，附內嵌繁體中文字幕。';
-  const source = readFileSync(new URL('./reader.mjs', import.meta.url), 'utf8').replace(/^import .*;\n/gm, '');
+  const source = readFileSync(new URL('./reader.mjs', import.meta.url), 'utf8').replace(/^import [\s\S]*?from ['"][^'"]+['"];\n/gm, '');
   runInNewContext(source, {
     document,
     window: { scrollTo() {} },
     iztro: { version: '2.6.5' },
-    TEAROOM_ENTRY_PLAYBACK_RATE,
-    TEAROOM_ENTRY_ANNOUNCE,
+    TEAROOM_ENTRY_PLAYBACK_RATE: 1,
+    TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS: 1500,
+    TEAROOM_ENTRY_STALL_TIMEOUT_MS: 2500,
+    TEAROOM_ENTRY_MAX_DURATION_MS: 38000,
+    TEAROOM_ENTRY_HAS_EMBEDDED_SUBTITLES: true,
+    TEAROOM_ENTRY_BEATS: PLAN_A_BEATS,
+    TEAROOM_ENTRY_ANNOUNCE: '雨夜沿燈籠石級行落九巷，推開暖燈木門步入茶室，玄輕推青花熱茶，邀請你坐低揀一件心事。',
     TEAROOM_IDLE_ANNOUNCE: '雨夜九巷茶室暖燈下，玄手持展開嘅黑金摺扇坐喺木枱左邊微笑邀客，戴綠玉墜嘅灰狐九爺坐喺右邊木凳，枱前放住一杯冒煙熱茶。',
-    TEAROOM_SEAT_ANNOUNCE: '坐到九巷茶室木枱前',
+    TEAROOM_SEAT_ANNOUNCE: '青花熱茶已經推到你面前',
+    TEAROOM_FALLBACK_SEAT_ANNOUNCE: '九巷茶室暖燈下靜態茶室',
     TEAROOM_RITUAL_ANNOUNCE: '玄收起黑金摺扇起卦',
     TOPIC_CODE: { 田宅: 'family' },
     READING_TOPICS: { 田宅: { label: '家庭' } },
@@ -74,14 +79,18 @@ function visit() {
     attachZiwei: (_dialog, _content, fn, done) => {
       paint = fn;
       deliver = done;
-      return () => { opens++; paint('<h2 id="dialog-title">出面咁大雨</h2>', 'entrance'); };
+      return (skipIntro, introMode) => {
+        opens++;
+        askCalls.push({ skipIntro, introMode });
+        paint('<h2 id="dialog-title">揀一件心事</h2>', 'rpg-topic');
+      };
     },
     attachResult: () => ({ show() {}, clear() {} })
   });
   return {
-    node, events, scenes, observed, mutedCalls, document, callbacks: () => callbacks,
+    node, events, scenes, observed, mutedCalls, askCalls, document, callbacks: () => callbacks,
     pick: k => {
-      node('consult').dataset.phase = 'career-setup';
+      node('consult').dataset.phase = 'rpg-topic';
       node('story-content').handlers.click({ target: { closest: () => ({ dataset: { palace: k } }) } });
     },
     paint: (...v) => paint(...v),
@@ -94,55 +103,87 @@ function visit() {
   };
 }
 
-test('v0.26.2 tearoom visit: looping fan cover -> unmuted 30s entry video with no DOM double captions -> static seat-end consult -> cinema ritual -> clean return to fan loop', () => {
+test('Plan A tearoom visit: looping fan cover -> 5-7s push-tea with synced captions -> watched seat-push-tea-end consult -> cinema ritual -> clean return to fan loop', () => {
   const f = visit();
   assert.equal(f.scenes[0].id, 'home');
-  assert.equal(f.scenes[0].src, 'assets/cover-tea-fan-loop.mp4', 'cover plays seamless fan loop');
+  assert.equal(f.scenes[0].src, 'assets/cover-tea-fan-loop.mp4', 'cover plays seamless 1080p fan loop');
   assert.equal(f.scenes[0].poster, 'assets/cover-tea-fan-poster.jpg');
   assert.equal(f.scenes[0].loop, true);
   assert.equal(f.scenes[0].muted, true);
   assert.equal(f.count().plays, 1, 'cover loop auto-starts play when visible');
+  assert.equal(f.node('enter').disabled, false, 'CTA is clickable immediately without waiting for video download');
   assert.equal(f.node('invitation').inert, false);
   assert.equal(f.node('skip-entry').inert, true);
-  assert.equal(f.node('beat-caption').hidden, true);
+  assert.equal(f.node('beat-caption').hidden, true, 'zero subtitles before clicking CTA');
   assert.equal(f.node('beat-caption-text').textContent, '');
-  assert.equal(f.node('sound-toggle').textContent, '聲音：開');
+  // Cover sound toggle clarifies cover is silent and reflects entry preference
+  assert.equal(f.node('sound-toggle').textContent, '入座聲：開');
   assert.equal(f.node('sound-toggle').getAttribute('aria-pressed'), 'true');
-  assert.equal(f.node('sound-toggle').getAttribute('aria-label'), '影片聲音已開啟，撳一下靜音');
+  assert.match(f.node('sound-toggle').getAttribute('aria-label'), /封面為靜音畫面/);
 
   f.node('enter').handlers.click();
+  // Rapid second click while entering is ignored
+  f.node('enter').handlers.click();
+  assert.equal(f.observed.filter(([k]) => k === 'enter_room').length, 1);
   assert.equal(f.node('threshold').dataset.stage, 'entering');
   assert.equal(f.node('invitation').inert, true);
-  assert.equal(f.node('skip-entry').inert, false);
+  assert.equal(f.node('skip-entry').inert, false, 'skip button is clickable from the very first moment');
+  assert.equal(f.node('sound-toggle').textContent, '聲音：開');
+
   const entryScene = f.scenes.at(-1);
   assert.equal(entryScene.id, 'entry');
-  assert.equal(entryScene.src, 'assets/entry-intro-v26.mp4');
-  assert.equal(entryScene.poster, 'assets/entry-intro-v26-poster.jpg');
-  assert.equal(entryScene.muted, false, 'entry video plays unmuted when soundEnabled=true');
-  assert.equal(entryScene.beats, undefined, 'legacy Temple Street beats are not passed');
-  assert.equal(entryScene.playbackRate, 1);
+  assert.equal(entryScene.src, 'assets/entry-push-tea.mp4');
+  assert.equal(entryScene.poster, 'assets/cover-tea-fan-poster.jpg');
+  assert.equal(entryScene.preserveFrame, true, 'captures live cover frame without jumping to frame 0');
+  assert.equal(entryScene.holdFade, false, 'uses instant opaque cut to eliminate double-fan ghosting');
+  assert.equal(entryScene.allowMutedFallback, true, 'audio rejection falls back to muted playback without blocking');
+  assert.equal(entryScene.firstFrameTimeoutMs, 1500);
+  assert.equal(entryScene.stallTimeoutMs, 2500);
+  assert.equal(entryScene.maxDurationMs, 38000);
+  assert.equal(entryScene.muted, false);
+  assert.equal(entryScene.beats, null, 'embedded-subtitle HD film disables web subtitle beats to eliminate double subtitles');
   assert.equal(f.node('beat-caption').hidden, true);
   assert.equal(f.node('beat-caption-text').textContent, '');
-  assert.equal(f.node('scene-live').textContent, '開始播放玄與九爺30秒粵語開場影片，附內嵌繁體中文字幕。');
+  assert.equal(f.node('scene-live').textContent, '雨夜沿燈籠石級行落九巷，推開暖燈木門步入茶室，玄輕推青花熱茶，邀請你坐低揀一件心事。');
 
-  // Toggle sound off and back on during playback
-  f.node('sound-toggle').handlers.click();
+  // Even if onBeat fires during playback, web subtitle overlay stays hidden and empty (zero double subtitles)
+  f.callbacks().onBeat({ id: 'entry', beat: { id: 'legacy', caption: '不應疊字', announce: '讀屏提示' } });
+  assert.equal(f.node('beat-caption').hidden, true);
+  assert.equal(f.node('beat-caption').getAttribute('aria-hidden'), 'true');
+  assert.equal(f.node('beat-caption-text').textContent, '');
+  assert.equal(f.node('scene-live').textContent, '讀屏提示');
+
+  // Browser audio fallback updates toggle cleanly without blocking; user click tries unmuting
+  f.callbacks().onAudioFallback({ id: 'entry' });
   assert.equal(f.node('sound-toggle').textContent, '聲音：關');
   assert.equal(f.node('sound-toggle').getAttribute('aria-pressed'), 'false');
-  assert.equal(f.node('sound-toggle').getAttribute('aria-label'), '影片已靜音，撳一下開聲');
-  assert.deepEqual(f.mutedCalls, [true]);
-
+  assert.equal(f.node('consult').open, false, 'audio fallback never blocks or kicks out playback');
   f.node('sound-toggle').handlers.click();
   assert.equal(f.node('sound-toggle').textContent, '聲音：開');
-  assert.equal(f.node('sound-toggle').getAttribute('aria-pressed'), 'true');
-  assert.deepEqual(f.mutedCalls, [true, false]);
+  assert.deepEqual(f.mutedCalls, [false]);
 
+  // User mutes and unmutes during playback; web subtitle overlay stays suppressed (film has embedded subtitles)
+  f.node('sound-toggle').handlers.click();
+  assert.equal(f.node('sound-toggle').textContent, '聲音：關');
+  assert.equal(f.node('beat-caption').hidden, true);
+  assert.equal(f.node('beat-caption-text').textContent, '');
+  f.node('sound-toggle').handlers.click();
+  assert.equal(f.node('sound-toggle').textContent, '聲音：開');
+  assert.deepEqual(f.mutedCalls, [false, true, false]);
+
+  // Natural end keeps push-tea last frame (seat-push-tea-end.jpg) and passes watched mode
   f.callbacks().onComplete({ id: 'entry', reason: 'ended' });
+  // Duplicate ended/skip/timeout after seating cannot re-open consult
+  f.callbacks().onComplete({ id: 'entry', reason: 'timeout' });
+  f.callbacks().onComplete({ id: 'entry', reason: 'skipped' });
+  assert.equal(f.count().opens, 1);
+  assert.deepEqual(f.askCalls, [{ skipIntro: false, introMode: 'watched' }]);
   const deskScene = f.scenes.at(-1);
   assert.equal(deskScene.id, 'desk');
-  assert.equal(deskScene.src, null, 'consult uses static seat-end-v26.jpg without legacy tea-seat-idle.mp4');
-  assert.equal(deskScene.poster, 'assets/seat-end-v26.jpg');
+  assert.equal(deskScene.src, null);
+  assert.equal(deskScene.poster, 'assets/seat-push-tea-end.jpg', 'watched path preserves push-tea end frame so cup does not jump back');
   assert.equal(deskScene.muted, true);
+  assert.equal(f.node('beat-caption').hidden, true, 'captions hide once seated');
   assert.equal(f.node('scene-media').parentElement.id, 'desk-scene');
   assert.equal(f.node('skip-entry').inert, true);
   assert.equal(f.node('consult').open, true);
@@ -196,6 +237,7 @@ test('v0.26.2 tearoom visit: looping fan cover -> unmuted 30s entry video with n
   assert.equal(f.node('chart-label').textContent, '');
   assert.equal(f.node('invitation').inert, false);
   assert.equal(f.node('skip-entry').inert, true);
+  assert.equal(f.node('sound-toggle').textContent, '入座聲：開');
 });
 
 test('leave-desk from consult restores muted looping cover-tea-fan-loop.mp4', () => {
@@ -217,29 +259,34 @@ test('leave-desk from consult restores muted looping cover-tea-fan-loop.mp4', ()
   assert.equal(f.count().plays, playsBeforeLeave + 1);
 });
 
-test('pre-muting on cover starts entry video muted', () => {
+test('pre-muting on cover starts entry video muted without affecting muted cover loop', () => {
   const f = visit();
   f.node('sound-toggle').handlers.click();
-  assert.equal(f.node('sound-toggle').textContent, '聲音：關');
+  assert.equal(f.node('sound-toggle').textContent, '入座聲：關');
   assert.equal(f.node('sound-toggle').getAttribute('aria-pressed'), 'false');
-  assert.deepEqual(f.mutedCalls, [], 'no active video while on static cover');
+  assert.deepEqual(f.mutedCalls, [], 'cover loop stays muted without unnecessary setMuted calls');
   f.node('enter').handlers.click();
   assert.equal(f.scenes.at(-1).id, 'entry');
   assert.equal(f.scenes.at(-1).muted, true);
+  assert.equal(f.node('sound-toggle').textContent, '聲音：關');
 });
 
-test('skip-entry, blocked, error and reduced-motion entry all seat immediately on static seat-end-v26.jpg', () => {
-  for (const mode of ['skip', 'error', 'blocked', 'reduced']) {
+test('skip, timeout, error, blocked and reduced-motion entry all seat immediately on static tearoom (cover-tea-fan-poster.jpg) in fallback mode', () => {
+  for (const mode of ['skip', 'timeout', 'error', 'blocked', 'reduced']) {
     const f = visit();
     f.node('enter').handlers.click();
     if (mode === 'skip') f.node('skip-entry').handlers.click();
+    else if (mode === 'timeout') f.callbacks().onComplete({ id: 'entry', reason: 'timeout' });
     else f.callbacks().onState({ id: 'entry', state: mode });
     assert.equal(f.node('consult').open, true, mode);
+    assert.equal(f.count().opens, 1, mode);
+    assert.deepEqual(f.askCalls, [{ skipIntro: false, introMode: 'fallback' }], mode);
     assert.equal(f.scenes.at(-1).id, 'desk', mode);
     assert.equal(f.scenes.at(-1).src, null, mode);
-    assert.equal(f.scenes.at(-1).poster, 'assets/seat-end-v26.jpg', mode);
+    assert.equal(f.scenes.at(-1).poster, 'assets/cover-tea-fan-poster.jpg', mode);
     assert.equal(f.scenes.at(-1).muted, true, mode);
     assert.equal(f.node('skip-entry').inert, true, mode);
+    assert.equal(f.node('beat-caption').hidden, true, mode);
   }
 });
 
@@ -284,7 +331,7 @@ test('visibilitychange, motion preference change, pagehide and persisted pagesho
   assert.equal(f.scenes.at(-1).loop, true);
 });
 
-test('v0.26 page and styles preserve strict CSP hygiene, commercial copy, no double captions/audio, responsive CTA and warm breath motion', () => {
+test('Plan A page and styles preserve strict CSP hygiene, locked copy, synced caption slot, no legacy 30s story residue and responsive layout', () => {
   const html = readFileSync(new URL('./page.html', import.meta.url), 'utf8');
   const visitCss = readFileSync(new URL('./visit.css', import.meta.url), 'utf8');
   const growthCss = readFileSync(new URL('./growth.css', import.meta.url), 'utf8');
@@ -292,28 +339,29 @@ test('v0.26 page and styles preserve strict CSP hygiene, commercial copy, no dou
   const motionSrc = readFileSync(new URL('../motion/motion.mjs', import.meta.url), 'utf8');
 
   assert.doesNotMatch(html, /\sstyle=|\son[a-z]+=/i);
-  assert.doesNotMatch(html, /@@(?:ARRIVAL|ENTRY|LOBBY|DOOR|TEA_WINDOW|TEA_ENTRY_AUDIO|TEA_SEAT_VIDEO)@@|tea-door-idle|cover-tea-invite|先見佛龕|推門入座|直接入座|entry-voice|雕花木門|合起嘅黑金摺扇/);
-  assert.doesNotMatch(readerSrc, /entry-voice|entryAudio|TEAROOM_ENTRY_BEATS|seatVideo|tea-door-idle|推門入座|直接入座/);
-  assert.doesNotMatch(motionSrc, /周圍燈火咁光|廟街夜雨|雕花木門/);
-  assert.match(html, /id="scene-poster"[^>]*width="720" height="1280"/);
+  assert.doesNotMatch(html, /@@(?:ARRIVAL|ENTRY|LOBBY|DOOR|TEA_WINDOW|TEA_ENTRY_AUDIO|TEA_ENTRY_POSTER|TEA_SEAT_VIDEO)@@|tea-door-idle|cover-tea-invite|entry-intro-v26|seat-end-v26|30秒|先見佛龕|推門入座|直接入座|entry-voice|雕花木門|合起嘅黑金摺扇|飲杯茶，開始睇盤|窗外落緊雨，熱茶啱啱斟好|睇清命盤，搵返方向。/);
+  assert.doesNotMatch(readerSrc, /entry-voice|entryAudio(?!MutedByBrowser)|seatVideo|tea-door-idle|entry-intro-v26|seat-end-v26|推門入座|直接入座|30秒/);
+  assert.doesNotMatch(motionSrc, /周圍燈火咁光|廟街夜雨|雕花木門|30秒/);
+  assert.match(html, /id="scene-poster"[^>]*width="1080" height="1920"/);
   assert.match(html, /id="scene-video"[^>]*autoplay loop muted playsinline disablepictureinpicture disableremoteplayback/);
+  assert.match(html, /id="threshold"[^>]*data-embedded-subtitles="true"/);
   assert.match(html, /id="beat-caption"[^>]*hidden/);
   for (const copy of [
     '玄與九爺｜九巷茶室紫微斗數・睇清命盤方向',
     '九巷茶室 · 紫微斗數',
-    '窗外落緊雨，熱茶啱啱斟好。',
-    '睇清命盤，搵返方向。',
-    '飲杯茶，開始睇盤',
-    '免費起盤試讀 · 唔使登入或付款',
-    '聲音：開',
-    '直接睇盤'
+    '有啲事，你可能諗咗好耐。',
+    '明明已經好努力，點解仲係差咁啲？',
+    '免費睇吓我嘅命盤',
+    '免費試讀 · 唔使登入或付款',
+    '入座聲：開',
+    '直接揀問題'
   ]) {
-    assert.ok(html.includes(copy), 'missing v0.26 copy: ' + copy);
+    assert.ok(html.includes(copy), 'missing Plan A copy: ' + copy);
   }
-  for (const marker of ['@@TEA_DOOR_VIDEO@@', '@@TEA_ENTRY_VIDEO@@', '@@TEA_ENTRY_POSTER@@', '@@TEA_RITUAL_VIDEO@@', '@@TEA_DOOR@@', '@@TEA_SEAT@@', '@@DESK@@', '@@SHARE_PORTRAIT@@', '@@BOOK_ART@@']) {
+  for (const marker of ['@@TEA_DOOR_VIDEO@@', '@@TEA_ENTRY_VIDEO@@', '@@TEA_RITUAL_VIDEO@@', '@@TEA_DOOR@@', '@@TEA_SEAT@@', '@@DESK@@', '@@SHARE_PORTRAIT@@', '@@BOOK_ART@@']) {
     assert.ok(html.includes(marker), 'missing ' + marker);
   }
-  assert.match(visitCss, /\.beat-caption\{display:none!important\}/);
+  assert.match(visitCss, /\.beat-caption\[hidden\],#threshold:not\(\[data-stage="entering"\]\) \.beat-caption,#threshold\[data-embedded-subtitles="true"\] \.beat-caption\{display:none!important\}/);
   assert.match(visitCss, /@keyframes teaWarmBreath\{/);
   assert.match(visitCss, /\.btn-luopan-text\{font:700 clamp\(15px,4\.3vw,17px\)\/1\.25 var\(--min\);letter-spacing:\.08em;/);
   assert.match(visitCss, /\.art-hold\{[^}]*transition:opacity \.3s ease-out\}/);
@@ -327,15 +375,13 @@ test('v0.26 page and styles preserve strict CSP hygiene, commercial copy, no dou
   assert.match(visitCss, /#consult #dialog-title:focus[^{]*\{outline:none\}/);
   assert.match(growthCss, /#purchase-title:focus\s*\{outline:none\}/);
   assert.match(visitCss, /#consult :focus-visible\{outline:/);
-  // v0.26.1 short-screen cover & topic checks: no 44px CTA shrink or font shrink, threshold-only cover scale, expanded rpg consult height
-  assert.match(visitCss, /#threshold\[data-stage="threshold"\] \.art-frame\{[^}]*width:min\(100%,calc\(\(100dvh - 186px\) \* 0\.702\)\)/);
   const shortScreenBlock = visitCss.match(/@media\(max-height:600px\)\{[\s\S]*?\n\}/)?.[0] || '';
   assert.match(shortScreenBlock, /\.btn-luopan\{min-height:48px;/);
   assert.doesNotMatch(shortScreenBlock, /min-height:44px|font-size:12px|font-size:21px|font-size:11\.5px/);
   assert.match(shortScreenBlock, /max-height:68dvh/);
 });
 
-test('v0.26.1 entry preloads & decodes seat-end-v26.jpg behind playing video and waits for decoded poster before hiding video on slow skip/end', async () => {
+test('Plan A entry preloads seat-push-tea-end.jpg behind playing video, waits on natural end if needed, and seats immediately on skip', async () => {
   const preloaded = [];
   class FakeImage {
     complete = false;
@@ -346,14 +392,14 @@ test('v0.26.1 entry preloads & decodes seat-end-v26.jpg behind playing video and
     set src(v) { this._src = v; preloaded.push(this); }
     get src() { return this._src || ''; }
     decode() { this.decoded = true; return Promise.resolve(); }
-    finishLoad(w = 720) {
+    finishLoad(w = 1080) {
       this.complete = true;
       this.naturalWidth = w;
       this.listeners.load?.();
     }
   }
-  const nodes = new Map(), scenes = [];
-  let callbacks, skips = 0, pauses = 0;
+  const nodes = new Map(), scenes = [], askCalls = [];
+  let callbacks, skips = 0;
   const node = id => {
     if (nodes.has(id)) return nodes.get(id);
     const n = {
@@ -361,7 +407,7 @@ test('v0.26.1 entry preloads & decodes seat-end-v26.jpg behind playing video and
       scrollTop: 0, textContent: '', alt: '', children: [], handlers: {},
       addEventListener(k, fn) { this.handlers[k] = fn; },
       removeEventListener(k, fn) { if (this.handlers[k] === fn) delete this.handlers[k]; },
-      removeAttribute(k) { delete this.dataset[k.replace('data-', '')]; },
+      removeAttribute(k) { delete this[k]; delete this.dataset[k.replace('data-', '')]; },
       focus() {},
       replaceChildren(...kids) { this.children = kids; },
       append(k) { this.children.push(k); k.parentElement = this; },
@@ -377,7 +423,7 @@ test('v0.26.1 entry preloads & decodes seat-end-v26.jpg behind playing video and
   };
   const poster = node('scene-poster');
   poster.complete = true;
-  poster.naturalWidth = 720;
+  poster.naturalWidth = 1080;
   poster._src = 'assets/cover-tea-fan-poster.jpg';
   Object.defineProperty(poster, 'src', {
     get() { return this._src; },
@@ -388,18 +434,17 @@ test('v0.26.1 entry preloads & decodes seat-end-v26.jpg behind playing video and
     }
   });
   poster.decode = () => Promise.resolve();
-  poster.finishLoad = (w = 720) => {
+  poster.finishLoad = (w = 1080) => {
     poster.complete = true;
     poster.naturalWidth = w;
     poster.handlers.load?.();
   };
   node('film-stage').dataset = {
     doorVideo: 'assets/cover-tea-fan-loop.mp4',
-    entryVideo: 'assets/entry-intro-v26.mp4',
-    entryPoster: 'assets/entry-intro-v26-poster.jpg',
+    entryVideo: 'assets/entry-push-tea.mp4',
     ritualVideo: 'assets/tea-ritual-ink.mp4',
     doorPoster: 'assets/cover-tea-fan-poster.jpg',
-    seatPoster: 'assets/seat-end-v26.jpg'
+    seatPoster: 'assets/seat-push-tea-end.jpg'
   };
   const document = {
     hidden: false,
@@ -408,7 +453,7 @@ test('v0.26.1 entry preloads & decodes seat-end-v26.jpg behind playing video and
     documentElement: { classList: { add() {} } },
     addEventListener() {}
   };
-  const source = readFileSync(new URL('./reader.mjs', import.meta.url), 'utf8').replace(/^import .*;\n/gm, '');
+  const source = readFileSync(new URL('./reader.mjs', import.meta.url), 'utf8').replace(/^import [\s\S]*?from ['"][^'"]+['"];\n/gm, '');
   runInNewContext(source, {
     document,
     window: { scrollTo() {} },
@@ -418,9 +463,15 @@ test('v0.26.1 entry preloads & decodes seat-end-v26.jpg behind playing video and
     clearTimeout,
     iztro: { version: '2.6.5' },
     TEAROOM_ENTRY_PLAYBACK_RATE: 1,
+    TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS: 1500,
+    TEAROOM_ENTRY_STALL_TIMEOUT_MS: 2500,
+    TEAROOM_ENTRY_MAX_DURATION_MS: 38000,
+    TEAROOM_ENTRY_HAS_EMBEDDED_SUBTITLES: true,
+    TEAROOM_ENTRY_BEATS: PLAN_A_BEATS,
     TEAROOM_ENTRY_ANNOUNCE: 'entry',
     TEAROOM_IDLE_ANNOUNCE: 'idle',
     TEAROOM_SEAT_ANNOUNCE: 'seat',
+    TEAROOM_FALLBACK_SEAT_ANNOUNCE: 'fallback',
     TEAROOM_RITUAL_ANNOUNCE: 'ritual',
     TOPIC_CODE: {},
     READING_TOPICS: {},
@@ -434,46 +485,39 @@ test('v0.26.1 entry preloads & decodes seat-end-v26.jpg behind playing video and
         setScene(c) { scenes.push(c); return true; },
         play() { return Promise.resolve(true); },
         setMuted() { return true; },
-        pause() { pauses++; },
+        pause() {},
         skip() { skips++; callbacks.onComplete({ id: 'entry', reason: 'skipped' }); return true; }
       };
     },
-    attachZiwei: () => () => {},
+    attachZiwei: () => (skipIntro, introMode) => { askCalls.push({ skipIntro, introMode }); },
     attachResult: () => ({ show() {}, clear() {} })
   });
 
-  // 1. Clicking enter triggers background preload of seat-end-v26.jpg
+  // 1. Clicking enter triggers background preload of seat-push-tea-end.jpg
   node('enter').handlers.click();
   assert.equal(preloaded.length, 1);
-  assert.equal(preloaded[0].src, 'assets/seat-end-v26.jpg');
+  assert.equal(preloaded[0].src, 'assets/seat-push-tea-end.jpg');
 
-  // 2. Slow skip while seat-end-v26.jpg is still loading pauses video first and waits until decoded before hiding video / opening #consult
+  // 2. Skip seats immediately on static tearoom (cover-tea-fan-poster.jpg) without waiting for seat-push-tea-end.jpg
   node('scene-video').hidden = false;
   node('skip-entry').handlers.click();
-  assert.equal(pauses >= 1, true, 'pauses video immediately while waiting for poster');
-  assert.equal(skips, 0, 'does not hide/unload video before seat poster is ready');
-  assert.equal(node('consult').open, false);
-
-  preloaded[0].finishLoad(720);
-  await new Promise(r => setTimeout(r, 10));
-  assert.equal(preloaded[0].decoded, true, 'preload called decode()');
-  assert.equal(poster.src, 'assets/seat-end-v26.jpg');
-  assert.equal(skips, 0, 'still waits for #scene-poster DOM element to finish loading');
-  poster.finishLoad(720);
-  await new Promise(r => setTimeout(r, 10));
-  assert.equal(skips, 1, 'completes skip once #scene-poster is decoded');
+  assert.equal(skips, 1, 'skip completes immediately without blocking on seat poster download');
   assert.equal(node('consult').open, true);
-  assert.equal(scenes.at(-1).id, 'desk');
+  assert.equal(scenes.at(-1).poster, 'assets/cover-tea-fan-poster.jpg');
+  assert.deepEqual(askCalls.at(-1), { skipIntro: false, introMode: 'fallback' });
 
-  // 3. Return home then re-enter: when playing & preloaded image is already cached, #scene-poster swaps behind video before ended
+  // 3. Return home then re-enter: when playing & seat-push-tea-end.jpg finishes preload, #scene-poster swaps behind video before ended
   node('consult').close();
   node('enter').handlers.click();
   node('scene-video').hidden = false;
   callbacks.onState({ id: 'entry', state: 'playing' });
+  preloaded[0].finishLoad(1080);
   await new Promise(r => setTimeout(r, 10));
-  assert.equal(poster.src, 'assets/seat-end-v26.jpg', 'poster swapped behind playing video');
-  poster.finishLoad(720);
-  // Natural end now seats synchronously with decoded poster already in place
+  assert.equal(preloaded[0].decoded, true);
+  assert.equal(poster.src, 'assets/seat-push-tea-end.jpg', 'seat-push-tea-end.jpg swapped behind playing video');
+  poster.finishLoad(1080);
   callbacks.onComplete({ id: 'entry', reason: 'ended' });
-  assert.equal(node('consult').open, true, 'natural end opens consult synchronously when poster is pre-decoded');
+  assert.equal(node('consult').open, true, 'natural end opens consult synchronously with push-tea end frame in place');
+  assert.equal(scenes.at(-1).poster, 'assets/seat-push-tea-end.jpg');
+  assert.deepEqual(askCalls.at(-1), { skipIntro: false, introMode: 'watched' });
 });

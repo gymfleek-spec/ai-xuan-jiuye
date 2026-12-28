@@ -1,7 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { attachSceneSequence, beatForTime, TEAROOM_ENTRY_BEATS, TEAROOM_ENTRY_PLAYBACK_RATE, TEAROOM_IDLE_ANNOUNCE, TEAROOM_ENTRY_ANNOUNCE } from './motion.mjs';
+import {
+  attachSceneSequence,
+  beatForTime,
+  selectEntryStartTime,
+  TEAROOM_ENTRY_BEATS,
+  TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS,
+  TEAROOM_ENTRY_HAS_EMBEDDED_SUBTITLES,
+  TEAROOM_ENTRY_MAX_DURATION_MS,
+  TEAROOM_ENTRY_PLAYBACK_RATE,
+  TEAROOM_ENTRY_STALL_TIMEOUT_MS,
+  TEAROOM_IDLE_ANNOUNCE,
+  TEAROOM_ENTRY_ANNOUNCE,
+  TEAROOM_SEAT_ANNOUNCE,
+  TEAROOM_FALLBACK_SEAT_ANNOUNCE
+} from './motion.mjs';
 
 class TrackedTarget extends EventTarget {
   handlers = new Map();
@@ -86,7 +100,7 @@ function fixture(matches = false, hold = true) {
   document.baseURI = 'https://fixture.invalid/journey/index.html';
   document.defaultView = { matchMedia(query) { assert.equal(query, '(prefers-reduced-motion: reduce)'); return reduced; } };
   const video = new FakeVideo(document), poster = { tagName: 'IMG', ownerDocument: document, src: '' };
-  const states = [], completions = [], beats = [];
+  const states = [], completions = [], beats = [], audioFallbacks = [];
   const frameHold = hold ? new FakeCanvas() : null;
   video.videoWidth = 720; video.videoHeight = 1280;
   let callback;
@@ -97,9 +111,10 @@ function fixture(matches = false, hold = true) {
     frameHold,
     onState: value => states.push(value),
     onComplete: value => completions.push(value),
-    onBeat: value => beats.push(value)
+    onBeat: value => beats.push(value),
+    onAudioFallback: value => audioFallbacks.push(value)
   });
-  return { video, poster, reduced, document, states, completions, beats, player, frameHold };
+  return { video, poster, reduced, document, states, completions, beats, audioFallbacks, player, frameHold };
 }
 
 const clip = (id, loop = false) => ({ id, src: `${id}.mp4`, poster: `${id}.jpg`, loop });
@@ -399,29 +414,202 @@ test('fixture: unavailable canvas context and fallback rAF reveal work safely; r
   assert.equal(next.setScene(clip('later')), false);
 });
 
-test('v0.26 entry disables legacy Temple Street beats, updates announcements and validates beatForTime/playbackRate', () => {
+test('Plan A push-tea entry: 1.5s first-frame timeout, 2.5s mid-playback stall protection, opaque cut (no ghosting), muted autoplay fallback, and single-fire completion', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+
+  // 1. First-frame load > 1.5s triggers timeout once, unloads, mutes and clears frame-hold
+  {
+    const { video, states, completions, frameHold, player } = fixture(false, true);
+    player.setScene({ id: 'home', src: 'cover-tea-fan-loop.mp4', poster: 'cover-tea-fan-poster.jpg', loop: true });
+    await player.play();
+    const slow = deferred();
+    video.nextPlay = slow.promise;
+    player.setScene({
+      id: 'entry',
+      src: 'entry-push-tea.mp4',
+      poster: 'cover-tea-fan-poster.jpg',
+      loop: false,
+      preserveFrame: true,
+      holdFade: false,
+      muted: false,
+      firstFrameTimeoutMs: TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS,
+      stallTimeoutMs: TEAROOM_ENTRY_STALL_TIMEOUT_MS
+    });
+    assert.equal(frameHold.hidden, false, 'captures live cover frame before switching');
+    const p = player.play();
+    t.mock.timers.tick(1499);
+    assert.equal(completions.length, 0);
+    t.mock.timers.tick(1);
+    assert.deepEqual(completions, [{ id: 'entry', reason: 'timeout' }]);
+    assert.equal(states.at(-1).state, 'timeout');
+    assert.equal(video.src, '');
+    assert.equal(video.muted, true, 'timeout cuts audio cleanly');
+    assert.equal(frameHold.hidden, true);
+    assert.equal(player.skip(), false, 'subsequent skip after timeout is ignored');
+    slow.resolve();
+    assert.equal(await p, false);
+    assert.equal(completions.length, 1);
+    player.destroy();
+  }
+
+  // 2. holdFade: false performs instant opaque swap on first decoded frame (zero translucent ghosting) + stall protection after 2.5s freeze
+  {
+    const { video, completions, frameHold, player } = fixture(false, true);
+    player.setScene({ id: 'home', src: 'cover-tea-fan-loop.mp4', poster: 'cover-tea-fan-poster.jpg', loop: true });
+    await player.play();
+    player.setScene({
+      id: 'entry',
+      src: 'entry-push-tea.mp4',
+      poster: 'cover-tea-fan-poster.jpg',
+      loop: false,
+      preserveFrame: true,
+      holdFade: false,
+      muted: false,
+      firstFrameTimeoutMs: TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS,
+      stallTimeoutMs: TEAROOM_ENTRY_STALL_TIMEOUT_MS,
+      maxDurationMs: TEAROOM_ENTRY_MAX_DURATION_MS
+    });
+    await player.play();
+    assert.equal(frameHold.hidden, false);
+    video.presentFrame();
+    assert.equal(frameHold.hidden, true, 'instant opaque swap clears hold immediately with zero alpha fade');
+    assert.equal(frameHold.classList.contains('is-fading'), false);
+
+    // Normal progress resets stall timer
+    t.mock.timers.tick(2000);
+    video.currentTime = 2.0;
+    video.fire('timeupdate');
+    t.mock.timers.tick(2000);
+    assert.equal(completions.length, 0);
+
+    // Frozen currentTime for 2.5s triggers stall timeout once
+    video.fire('timeupdate');
+    t.mock.timers.tick(500);
+    assert.deepEqual(completions, [{ id: 'entry', reason: 'timeout' }]);
+    assert.equal(video.muted, true);
+    finish(video);
+    assert.equal(completions.length, 1, 'late ended after timeout cannot double-complete');
+    player.destroy();
+  }
+
+  // 3. Unmuted autoplay rejection (NotAllowedError) falls back to muted playback without blocking
+  {
+    const { video, states, audioFallbacks, completions, player } = fixture(false, false);
+    player.setScene({
+      id: 'entry',
+      src: 'entry-push-tea.mp4',
+      poster: 'cover-tea-fan-poster.jpg',
+      loop: false,
+      muted: false,
+      allowMutedFallback: true,
+      beats: TEAROOM_ENTRY_BEATS
+    });
+    let attempt = 0;
+    video.play = () => {
+      ++video.playCalls;
+      ++attempt;
+      if (attempt === 1) return Promise.reject(Object.assign(new Error('blocked sound'), { name: 'NotAllowedError' }));
+      video.currentSrc = video.src;
+      video.duration = 6.5;
+      video.readyState = 4;
+      video.paused = false;
+      return Promise.resolve();
+    };
+    assert.equal(await player.play(), true);
+    assert.equal(video.muted, true);
+    assert.equal(states.at(-1).state, 'playing');
+    assert.deepEqual(audioFallbacks, [{ id: 'entry' }]);
+    finish(video);
+    assert.deepEqual(completions, [{ id: 'entry', reason: 'ended' }]);
+    assert.equal(player.skip(), false, 'skip after ended cannot fire twice');
+    player.destroy();
+  }
+  // 4. Full 29.92s HD entry playback completes naturally without tripping 38s maxDuration ceiling, while exceeding 38s still times out
+  {
+    const { video, completions, player } = fixture(false, true);
+    player.setScene({ id: 'home', src: 'cover-tea-fan-loop.mp4', poster: 'cover-tea-fan-poster.jpg', loop: true });
+    await player.play();
+    player.setScene({
+      id: 'entry',
+      src: 'entry-push-tea.mp4',
+      poster: 'cover-tea-fan-poster.jpg',
+      loop: false,
+      preserveFrame: true,
+      holdFade: false,
+      muted: false,
+      firstFrameTimeoutMs: TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS,
+      stallTimeoutMs: TEAROOM_ENTRY_STALL_TIMEOUT_MS,
+      maxDurationMs: TEAROOM_ENTRY_MAX_DURATION_MS
+    });
+    await player.play();
+    video.duration = 29.917;
+    video.presentFrame();
+    for (let s = 1; s <= 29; s++) {
+      t.mock.timers.tick(1000);
+      video.currentTime = s;
+      video.fire('timeupdate');
+    }
+    assert.equal(completions.length, 0, '29s active playback must not be cut off by maxDuration ceiling');
+    finish(video);
+    assert.deepEqual(completions, [{ id: 'entry', reason: 'ended' }]);
+    assert.equal(player.skip(), false, 'single-completion lock after full 29.92s playback');
+    player.destroy();
+  }
+
+  // 5. Runaway entry playback exceeding 38000ms maxDuration triggers timeout once
+  {
+    const { video, completions, player } = fixture(false, false);
+    player.setScene({
+      id: 'entry',
+      src: 'entry-push-tea.mp4',
+      poster: 'cover-tea-fan-poster.jpg',
+      loop: false,
+      muted: false,
+      firstFrameTimeoutMs: TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS,
+      stallTimeoutMs: TEAROOM_ENTRY_STALL_TIMEOUT_MS,
+      maxDurationMs: TEAROOM_ENTRY_MAX_DURATION_MS
+    });
+    await player.play();
+    video.duration = 45;
+    for (let s = 1; s <= 37; s++) {
+      t.mock.timers.tick(1000);
+      video.currentTime = s;
+      video.fire('timeupdate');
+    }
+    assert.equal(completions.length, 0);
+    t.mock.timers.tick(1000);
+    assert.deepEqual(completions, [{ id: 'entry', reason: 'timeout' }]);
+    assert.equal(video.muted, true);
+    player.destroy();
+  }
+});
+
+test('Plan A HD 29.92s entry disables web subtitle overlay to prevent double subtitles, raises max duration to 38s, and validates bounds', () => {
   assert.equal(TEAROOM_ENTRY_PLAYBACK_RATE, 1);
-  assert.deepEqual(TEAROOM_ENTRY_BEATS, []);
-  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 5), null);
+  assert.equal(TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS, 1500);
+  assert.equal(TEAROOM_ENTRY_STALL_TIMEOUT_MS, 2500);
+  assert.equal(TEAROOM_ENTRY_MAX_DURATION_MS, 38000);
+  assert.equal(TEAROOM_ENTRY_HAS_EMBEDDED_SUBTITLES, true);
+  assert.equal(TEAROOM_ENTRY_BEATS.length, 0);
+  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 0), null);
+  assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 15), null);
   assert.match(TEAROOM_IDLE_ANNOUNCE, /玄手持展開嘅黑金摺扇.*灰狐九爺.*冒煙熱茶/);
   assert.doesNotMatch(TEAROOM_IDLE_ANNOUNCE, /雕花木門|合起嘅黑金摺扇/);
-  assert.equal(TEAROOM_ENTRY_ANNOUNCE, '開始播放玄與九爺30秒粵語開場影片，附內嵌繁體中文字幕。');
-  const fixtureBeats = [
-    { id: 'b1', from: 0.5, to: 2.0, caption: 'A', announce: 'A' },
-    { id: 'b2', from: 3.0, caption: '', announce: 'B' }
-  ];
-  assert.equal(beatForTime(fixtureBeats, 0).id, 'beat0');
-  assert.equal(beatForTime(fixtureBeats, 0.5).id, 'b1');
-  assert.equal(beatForTime(fixtureBeats, 2.0).id, 'b1-gap');
-  assert.equal(beatForTime(fixtureBeats, 3.0).id, 'b2');
+  assert.match(TEAROOM_ENTRY_ANNOUNCE, /石級行落九巷.*青花熱茶/);
+  assert.doesNotMatch(TEAROOM_ENTRY_ANNOUNCE, /30秒|廟街/);
+  assert.match(TEAROOM_SEAT_ANNOUNCE, /青花熱茶已經推到你面前/);
+  assert.match(TEAROOM_FALLBACK_SEAT_ANNOUNCE, /九巷茶室暖燈下/);
+  assert.equal(selectEntryStartTime(12.3, []), 0);
+  assert.equal(selectEntryStartTime(1.25, [{ coverPhase: 0.0, entryStart: 0 }, { coverPhase: 0.5, entryStart: 0.25 }], 2.5), 0.25);
   const { player } = fixture(false, false);
-  assert.throws(() => player.setScene({ id: 'bad', src: 'entry-intro-v26.mp4', poster: 'cover-tea-fan-poster.jpg', loop: false, playbackRate: 0 }), TypeError);
-  assert.throws(() => player.setScene({ id: 'bad2', src: 'entry-intro-v26.mp4', poster: 'cover-tea-fan-poster.jpg', loop: false, playbackRate: 5 }), TypeError);
+  assert.throws(() => player.setScene({ id: 'bad', src: 'entry-push-tea.mp4', poster: 'cover-tea-fan-poster.jpg', loop: false, playbackRate: 0 }), TypeError);
+  assert.throws(() => player.setScene({ id: 'bad2', src: 'entry-push-tea.mp4', poster: 'cover-tea-fan-poster.jpg', loop: false, playbackRate: 5 }), TypeError);
+  assert.throws(() => player.setScene({ id: 'bad3', src: 'entry-push-tea.mp4', poster: 'cover-tea-fan-poster.jpg', loop: false, firstFrameTimeoutMs: 0 }), TypeError);
 });
 
 test('source boundary: no form, chart, router, storage, polling, DOM creation or data/blob URLs', () => {
   const source = readFileSync(new URL('./motion.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /calculateZiwei|\.submit\s*\(|\.click\s*\(|innerHTML|setInterval|localStorage|sessionStorage|indexedDB|fetch\s*\(|XMLHttpRequest|sendBeacon|history\.|location\s*[.=]/);
   assert.doesNotMatch(source, /createElement|appendChild|toDataURL|createObjectURL/);
-  assert.equal((source.match(/setTimeout\(/g) || []).length, 2);
+  assert.equal((source.match(/setTimeout\(/g) || []).length, 4);
 });

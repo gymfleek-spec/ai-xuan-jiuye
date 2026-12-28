@@ -57,7 +57,7 @@
 }
 #threshold[data-stage="threshold"] .scene-media{background:#0c1210}
 #threshold[data-stage="threshold"] .art-frame{
-  width:min(100%,calc((100dvh - 186px) * 0.702));
+  width:min(100%,calc((100dvh - 210px) * 0.702));
   background:#0c1210;
   -webkit-mask-image:linear-gradient(to right,transparent 0%,#000 3%,#000 97%,transparent 100%);
   mask-image:linear-gradient(to right,transparent 0%,#000 3%,#000 97%,transparent 100%);
@@ -101,12 +101,23 @@
 }
 #threshold:not([data-stage="threshold"]) .knock{opacity:0;visibility:hidden;transform:translateY(14px);pointer-events:none}
 .knock>p:first-child{font:600 clamp(12.5px,3.5vw,14px)/1.45 var(--min);letter-spacing:.12em;color:#ebd2a2;text-shadow:0 2px 12px rgba(0,0,0,.85)}
-.knock h1{margin-top:4px;font:800 clamp(22px,6.2vw,30px)/1.32 var(--min);letter-spacing:.06em;color:#fcf4df;text-shadow:0 3px 16px rgba(0,0,0,.88)}
+.knock h1{margin-top:4px;font:800 clamp(19px,5.3vw,26px)/1.32 var(--min);letter-spacing:.04em;color:#fcf4df;text-shadow:0 3px 16px rgba(0,0,0,.88);text-wrap:balance}
 #entry-foot,#viewer-help{margin-top:10px;padding:0;font:400 12.5px/1.4 var(--body);letter-spacing:.04em;color:#d4c7ad}
 #viewer-help{color:#ffdb91}
 
-/* Embedded subtitles in v0.26 entry video: keep legacy DOM overlay and its gradient hidden */
-.beat-caption{display:none!important}
+/* Plan A synchronized Traditional Chinese subtitle slot (bottom wood table safe zone; clears mouth, fingers, cup rim) */
+.beat-caption{
+  position:absolute;inset:auto 14px max(16px,calc(env(safe-area-inset-bottom) + 10px));z-index:24;
+  display:flex;justify-content:center;pointer-events:none;
+}
+.beat-caption[hidden],#threshold:not([data-stage="entering"]) .beat-caption,#threshold[data-embedded-subtitles="true"] .beat-caption{display:none!important}
+.beat-caption-text{
+  margin:0;max-width:min(100%,360px);padding:8px 15px;border-radius:999px;
+  border:1px solid rgba(214,178,100,.42);background:rgba(11,16,14,.82);
+  color:#fcf4df;font:600 clamp(14px,3.9vw,16px)/1.4 var(--min);letter-spacing:.06em;
+  text-shadow:0 1px 6px rgba(0,0,0,.9);box-shadow:0 6px 20px rgba(0,0,0,.48);
+  backdrop-filter:blur(6px);
+}
 
 /* Seated Tea Table Dialog (#consult) — exact portrait match to #threshold */
 #consult{
@@ -459,7 +470,7 @@
 .btn-luopan-arrow{width:20px;height:20px;color:#d6b264;flex-shrink:0}
 @media(max-width:360px),(max-height:680px){
   #threshold[data-stage="threshold"] .art-frame{
-    width:min(100%,calc((100dvh - 160px) * 0.702));
+    width:min(100%,calc((100dvh - 182px) * 0.702));
   }
   .knock{padding:20px 16px max(12px,env(safe-area-inset-bottom))}
   .knock h1{margin-top:3px}
@@ -469,7 +480,7 @@
 @media(max-height:600px){
   #threshold[data-stage="threshold"] .threshold-brand{height:40px}
   #threshold[data-stage="threshold"] .art-frame{
-    width:min(100%,calc((100dvh - 156px) * 0.702));
+    width:min(100%,calc((100dvh - 178px) * 0.702));
   }
   .knock{padding:16px 16px max(10px,env(safe-area-inset-bottom))}
   .knock h1{margin-top:3px}

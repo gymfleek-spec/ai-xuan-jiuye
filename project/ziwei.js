@@ -420,7 +420,7 @@ export function attachZiwei(dialog, content, paint, openBook) {
   const selectedTopic = topics => topics.includes(chosenTopic) ? chosenTopic : topics.length === 1 ? topics[0] : '';
   const familyScenes = topic => topic === '家務分擔' && selfManagedChores(question) ? ownChoreScenes : topic === '約家人見面' ? visitScenes : null;
   let input = emptyInput(), chart = null, reviewed = null, active = false, focusPalace = '';
-  let rpgTopicId = '', rpgSituationId = '', rpgFollowUpId = '';
+  let rpgTopicId = '', rpgSituationId = '', rpgFollowUpId = '', topicIntroMode = 'fallback';
   const action = (label, name, kind = 'primary', palace) => `<button class="button ${kind}" type="button" data-ziwei="${name}"${palace ? ` data-palace="${palace}"` : ''}>${label}</button>`;
   const label = '';
   const rules = '<details class="ziwei-rules"><summary>排盤方式</summary><p>採用西曆及出生地當地鐘錶時間，不校正夏令時間或真太陽時。23:00起按翌日排盤；閏月初一至十五按前月，十六日起按後月。按本命四化與當期運限，整理2026–2028嘅節奏。</p></details>';
@@ -449,19 +449,17 @@ export function attachZiwei(dialog, content, paint, openBook) {
       : `<p class="comic-text">${copy}</p>`;
     return `<div class="${cls.join(' ')}">${head}${body}</div>`;
   }
-  function showRpgTopic() {
+  function showRpgTopic(mode = topicIntroMode) {
+    topicIntroMode = mode === 'watched' ? 'watched' : 'fallback';
     rpgTopicId = '';
     rpgSituationId = '';
     rpgFollowUpId = '';
     focusPalace = '';
-    const [b1, b2] = RPG_DIALOGUE.intro.bubbles;
     const pills = RPG_DIALOGUE.topics.map(t => `<button class="rpg-pill" type="button" data-ziwei="rpg-topic" data-palace="${t.focusPalace}" data-topic-id="${t.id}" aria-label="${t.label}，${palaceTitle(t.focusPalace)}">${t.label}</button>`).join('');
-    const stream = [
-      comicBubble({ speaker: 'xuan', tag: '玄', text: b1.text, order: 1, tail: true }),
-      comicBubble({ speaker: 'xuan', text: b2.text, order: 2, heading: true, tail: false, cont: true }),
-      comicBubble({ speaker: 'jiuye', tag: '九爺', text: RPG_DIALOGUE.intro.jiuye.text, order: 3, tail: true })
-    ].join('');
-    paint(`<div class="rpg-stage"><div class="comic-stream">${stream}</div><div class="rpg-topic-grid" role="group" aria-label="選擇想睇清嘅方向">${pills}</div></div>`, 'rpg-topic');
+    const stream = topicIntroMode === 'watched'
+      ? comicBubble({ speaker: 'jiuye', tag: '九爺', text: RPG_DIALOGUE.intro.watched.jiuye.text, order: 1, heading: true, tail: true })
+      : comicBubble({ speaker: 'xuan', tag: '玄', text: RPG_DIALOGUE.intro.fallback.xuan.text, order: 1, heading: true, tail: true });
+    paint(`<div class="rpg-stage" data-intro-mode="${topicIntroMode}"><div class="comic-stream">${stream}</div><div class="rpg-topic-grid" role="group" aria-label="選擇想睇清嘅方向">${pills}</div></div>`, 'rpg-topic');
   }
   function showRpgSituation(topic) {
     if (!topic) return;
@@ -881,7 +879,7 @@ ${order.map((palace,i) => {
       }
       return;
     }
-    if (name === 'choose-focus') { clearVisit(); showRpgTopic(); }
+    if (name === 'choose-focus') { const prevMode = topicIntroMode; clearVisit(); showRpgTopic(prevMode); }
     if (notebook()) {
       if (name === 'edit-alias') showAlias();
       if (name === 'career-birth') {
@@ -904,7 +902,7 @@ ${order.map((palace,i) => {
       if (name === 'skip-ritual' && finishRitual) { finishRitual(); return; }
     }
     if (!notebook() && (name === 'skip' || name === 'edit-date')) showDate();
-    if (name === 'back-intro') { clearVisit(); showRpgTopic(); }
+    if (name === 'back-intro') { const prevMode = topicIntroMode; clearVisit(); showRpgTopic(prevMode); }
     if (name === 'edit-options' && !notebook()) showOptions();
     if (name === 'palace' && chart?.status === 'ready') showPalace(trigger.dataset.palace);
     if (chart?.status==='ready' && reviewed===JSON.stringify(input)) {
@@ -926,7 +924,7 @@ ${order.map((palace,i) => {
       catch { chart = null; document.getElementById('ziwei-error').textContent = '未能建立命盤。請核對資料或重新載入後再試；未有排盤結果。'; }
     }
   });
-  function clearVisit() { clearTimeout(ritualTimer); finishRitual=null; alias=question=relationship=chosenTopic=activeHouse=lastAction=''; cardFromChart=false; input=emptyInput(); focusPalace=''; rpgTopicId=rpgSituationId=rpgFollowUpId=''; chart=reviewed=null; }
+  function clearVisit() { clearTimeout(ritualTimer); finishRitual=null; alias=question=relationship=chosenTopic=activeHouse=lastAction=''; cardFromChart=false; input=emptyInput(); focusPalace=''; rpgTopicId=rpgSituationId=rpgFollowUpId=''; topicIntroMode='fallback'; chart=reviewed=null; }
   dialog.addEventListener('close', () => { if (!dialog.open) { clearVisit(); active=false; } });
-  return skipIntro => { clearVisit(); active=true; if (skipIntro) showDate(); else showRpgTopic(); };
+  return (skipIntro, introMode = 'fallback') => { clearVisit(); active=true; topicIntroMode = introMode === 'watched' ? 'watched' : 'fallback'; if (skipIntro) showDate(); else showRpgTopic(topicIntroMode); };
 }

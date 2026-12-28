@@ -45,10 +45,11 @@ function rpgFixture() {
   };
 }
 
-test('RPG_DIALOGUE matches the canonical v0.24.0 comic RPG spec (5 topics x 3 situations x 3 followUps)', () => {
+test('RPG_DIALOGUE preserves all 5 real topics x 3 situations x 3 followUps and sets Plan A watched/fallback intro prompts', () => {
   const spec = JSON.parse(readFileSync('/Users/simsonpersonal/OpenBot/Shared/AI玄學/v024-comic-rpg/comic-rpg-dialogue-spec.json', 'utf8'));
-  assert.equal(RPG_DIALOGUE.version, spec.version);
-  assert.deepEqual(RPG_DIALOGUE.intro, spec.intro);
+  assert.equal(RPG_DIALOGUE.version, '0.27.0-plan-a-rpg-spec');
+  assert.equal(RPG_DIALOGUE.intro.watched.jiuye.text, '唔使諗咁多，揀一樣先。');
+  assert.equal(RPG_DIALOGUE.intro.fallback.xuan.text, '最近有咩事，令你最放唔低？');
   assert.equal(RPG_DIALOGUE.topics.length, 5);
   assert.deepEqual(RPG_DIALOGUE.topics.map(t => [t.id, t.label, t.focusPalace]), [
     ['career', '事業', '官祿'],
@@ -81,25 +82,28 @@ test('RPG_DIALOGUE matches the canonical v0.24.0 comic RPG spec (5 topics x 3 si
   }
 });
 
-test('all 45 comic RPG branches render speech bubbles cleanly without rpg-card and hand off to showAlias', () => {
+test('all 45 comic RPG branches render Plan A watched & fallback intros cleanly and hand off to showAlias', () => {
   const f = rpgFixture();
   try {
+    // Watched mode: only Jiuye single line + 5 topics
+    f.open(false, 'watched');
+    assert.equal(f.phase, 'rpg-topic');
+    assert.ok(f.html.includes('data-intro-mode="watched"'));
+    assert.ok(f.html.includes('comic-bubble--jiuye'));
+    assert.ok(f.html.includes('唔使諗咁多，揀一樣先。'));
+    assert.doesNotMatch(f.html, /comic-bubble--xuan|夜啦，出面咁大風雨|最近有咩事，令你最放唔低/);
+
     let branchCount = 0;
     for (const topic of RPG_DIALOGUE.topics) {
       for (const situation of topic.situations) {
         for (const followUp of topic.followUps) {
-          f.open(false);
+          f.open(false, 'fallback');
           assert.equal(f.phase, 'rpg-topic');
+          assert.ok(f.html.includes('data-intro-mode="fallback"'));
           assert.ok(f.html.includes('class="comic-stream"'));
           assert.ok(f.html.includes('comic-bubble--xuan'));
-          assert.ok(f.html.includes('comic-bubble--jiuye'));
-          assert.ok(f.html.includes('comic-bubble--1'));
-          assert.ok(f.html.includes('comic-bubble--2'));
-          assert.ok(f.html.includes('comic-bubble--3'));
-          assert.doesNotMatch(f.html, /rpg-card|rpg-fox-line|茶室開場 1 \/ 3/);
-          assert.ok(f.html.includes(RPG_DIALOGUE.intro.bubbles[0].text));
-          assert.ok(f.html.includes(RPG_DIALOGUE.intro.bubbles[1].text));
-          assert.ok(f.html.includes(RPG_DIALOGUE.intro.jiuye.text));
+          assert.ok(f.html.includes('最近有咩事，令你最放唔低？'));
+          assert.doesNotMatch(f.html, /rpg-card|rpg-fox-line|茶室開場 1 \/ 3|夜啦，出面咁大風雨|唔使諗咁多，揀一樣先/);
 
           f.click('rpg-topic', { palace: topic.focusPalace, topicId: topic.id });
           assert.equal(f.phase, 'rpg-situation');

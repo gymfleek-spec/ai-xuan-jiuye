@@ -1,3 +1,59 @@
+# 0.27.0｜方案 A 隔離候選接入高清 29.92 秒雨夜石級開場片與末格入座靜圖（零重壓、0 付費生成）
+
+依用戶拍板收貨之高清開場成片 `entry-intro-from-6s-slow-v1.mp4`（由原片第 6 秒雨夜燈籠石級第一身視角起，0.72× 光流補格慢行對齊開場三句粵語獨白，接九巷木門開啟、玄推茶邀請與觀眾入座結尾，內嵌乾淨工作室繁中字幕）及對應末格入座靜圖 `entry-intro-from-6s-end.jpg` 原檔逐位元直入 `assets/entry-push-tea.mp4` 與 `assets/seat-push-tea-end.jpg`（全程零降碼率重壓）；完整保留 `v0.26.8` 1080×1920 高清動態封面 `cover-tea-fan-loop.mp4`（`e9b00ddd564f7994`）與首幀 `cover-tea-fan-poster.jpg`（`88f9d7aadea5536e`）、已鎖定首屏新文案、任意格無雙扇鬼影切入、1.5 秒首格逾時與 2.5 秒卡播保護，同時將整段播放最大上限調升至 `38000ms` 配合 `29.917s` 完整播完，並停用網頁端額外字幕槽顯示以杜絕雙重字幕。
+
+| 檔案 | 對應階段與來源說明 | 尺寸／時長 | 檔案體積 | SHA-256（前 16 碼） |
+| --- | --- | --- | --- | --- |
+| `assets/entry-push-tea.mp4` | 高清 29.92 秒雨夜石級開場片（逐位元直入自 `intro-from-6s/entry-intro-from-6s-slow-v1.mp4`，H.264 High `yuv420p`、`24fps`、`2.79 Mbps`、原生粵語音軌＋內嵌繁中字幕、`faststart`） | 720 × 1280 ／ 29.92s | 10,447,462 bytes（9.96 MiB） | `b1aea4e0392bbb27` |
+| `assets/seat-push-tea-end.jpg` | 對應末格入座定鏡靜圖（逐位元直入自 `intro-from-6s/entry-intro-from-6s-end.jpg`，播完入座底圖） | 720 × 1280 | 117,869 bytes（115.1 KB） | `481442b975664083` |
+| `assets/cover-tea-fan-loop.mp4` | 沿用 `v0.26.8` 30.00 秒 R2 高清銳化 1080p 動態封面片（不變） | 1080 × 1920 ／ 30.00s | 8,884,413 bytes（8.47 MiB） | `e9b00ddd564f7994` |
+| `assets/cover-tea-fan-poster.jpg` | 沿用 `v0.26.8` 1080p 封面首幀／降級圖（不變） | 1080 × 1920 | 273,853 bytes（267.4 KB） | `88f9d7aadea5536e` |
+
+# 0.26.8｜30.00 秒 R2 高清銳化 1080×1920 動態封面與配套首幀（0 付費生成）
+
+回應「條片清晰啲」要求，改由 R2 高碼率母帶 `/Users/simsonpersonal/OpenBot/Shared/AI玄學/cover-tea-fan-review-R2/cover-R2-master.mp4`（`720×1280`、`1.83 Mbps`、CRF 15，非已被壓縮至 `717 kbps` 之舊版）出發，完整保留 `v0.26.7` 全套 R2 自然變奏動作（玄三幅度順向輕撥共 10 輪、眨眼呼吸、九爺轉頭耳動、茶煙順向上飄、雨窗動態及茶杯等比安全位 `y=1531.5/1920 = 79.77%`），以雙段對比自適應銳化＋高精度 Lanczos 等比升頻至 **`1080×1920`**（`cas=0.35 → scale=1080:1920:lanczos+accurate_rnd+full_chroma_int → cas=0.45`，H.264 High L4.0 `yuv420p` BT.709、CRF 21 `preset slow`、`aq-mode=2`、`deblock=-1,-1`、無音軌、`faststart`、`2.37 Mbps`、`8,884,413 B`，碼率較 `v0.26.7` 提升 `3.3×`、像素數提升 `2.25×`），並由新版第 0 格直出 `1080×1920` 首幀靜圖（RGB MAD `2.581/255`，吻合「展開嘅黑金摺扇」讀屏描述），雙檔封存於 `v0268-cover-fan-r2-1080p/`；CSS、19/19 核准文案、`entry-intro-v26.mp4`、`seat-end-v26.jpg` 及播片互動邏輯零改動。
+
+| 檔案 | 對應階段與來源說明 | 尺寸／時長 | 檔案體積 | SHA-256（前 16 碼） |
+| --- | --- | --- | --- | --- |
+| `assets/cover-tea-fan-loop.mp4` | 30.00 秒 R2 高清銳化 1080p 封面片（母帶 `cover-R2-master.mp4` 經雙段 CAS＋Lanczos 升頻，720 格、H.264 High L4.0 `yuv420p` BT.709、`2.37 Mbps`、無聲、faststart `moov@32 < mdat@9595`） | 1080 × 1920 ／ 30.00s | 8,884,413 bytes（8.47 MiB） | `e9b00ddd564f7994` |
+| `assets/cover-tea-fan-poster.jpg` | 逐像素對齊 1080p 靜態首幀／減少動態降級圖（新版 MP4 第 0 格直出，`q=2`，RGB MAD `2.581/255`，展開黑金摺扇） | 1080 × 1920 | 273,853 bytes（267.4 KB） | `88f9d7aadea5536e` |
+
+# 0.26.7｜30.00 秒 R2 自然變奏「玄三幅度輕撥眨眼＋九爺微動＋茶煙順向上飄＋雨窗」封面
+
+依用戶指定來源 `~/Downloads/Xuan-Jiuye-Cover-R2/cover-tea-fan-loop-R2.mp4` 及配套首幀 `cover-tea-fan-poster-R2.jpg`（已封存於 `v0267-cover-fan-r2/`，規格見 `Review-R2.md`）進行單資產無損替換（免重編碼）：保留原角色、固定鏡位與茶杯安全位（杯底 `y=1021px <= 1025px`），玄改為三種幅度順向輕撥共 10 輪並加入自然眨眼與呼吸微動，九爺獨立轉頭、眨眼與耳動，前景茶煙 `720/720` 順向上飄，雨窗保留玻璃內動態，兩半段不再原樣重複（`30.000s`、`720` 格、`24fps`、BT.709、無音軌、`faststart`、`2,697,953 B`，較 `v0.26.6` 減輕 `32.7%`）；同步替換第 0 格對齊靜態首幀圖（RGB MAD `1.621/255`，吻合「展開嘅黑金摺扇」讀屏描述）；CSS、19/19 核准文案、`entry-intro-v26.mp4`、`seat-end-v26.jpg` 及播片互動邏輯零改動。
+
+| 檔案 | 對應階段與來源說明 | 尺寸／時長 | 檔案體積 | SHA-256（前 16 碼） |
+| --- | --- | --- | --- | --- |
+| `assets/cover-tea-fan-loop.mp4` | 30.00 秒 R2 自然變奏封面片（來源 `cover-tea-fan-loop-R2.mp4`，720 格、H.264 High L3.1 `yuv420p` BT.709、無聲、faststart `moov@32 < mdat@9501`） | 720 × 1280 ／ 30.00s | 2,697,953 bytes（2.57 MiB） | `33ce67df6d8f5e31` |
+| `assets/cover-tea-fan-poster.jpg` | 逐像素對齊靜態首幀／減少動態降級圖（來源 `cover-tea-fan-poster-R2.jpg`，MP4 第 0 格輸出，RGB MAD `1.621/255`，展開黑金摺扇） | 720 × 1280 | 118,710 bytes（115.9 KB） | `51b17945bdf330aa` |
+
+# 0.26.6｜30.00 秒中等輕鬆節奏「玄持續輕撥摺扇＋茶煙 100% 順向上飄」雙層錯相封面（0 付費生成）
+
+依視覺動效規格（`v0266-cover-fan-30s/visual/cover-fan-30s-spec.md`）進行單資產替換：回應「直接輕撥同茶煙 30 秒，節奏中等輕鬆」，沿用最佳純撥扇核心段 `V5-Master12s-SitTeaFan.mp4` `F196–F218`（零收扇／零九爺伏低倒轉），以雙層錯相獨立循環編成精準 `30.000s`（`720` 格 @ `24fps`）：主畫面由 `44` 格對稱輕撥拼 3 週期無縫上下文並經雙向重疊區塊運動補償（`minterpolate` `aobmc` `bidir`）優雅放緩至中等輕鬆節奏 **`2.500s`／輪（`60` 格 × 12 輪）**，中段揮動插幀放大核實扇骨手指零鬼影、0 重複凍結格；前景茶煙取 `F196–F285` 以 `18` 格餘弦 crossfade 組成 **`3.000s`／輪（`72` 格 × 10 輪）** 軟羽化遮罩（`720/720` 茶煙順向上飄、0 倒吸），雙層錯相 `lcm(60, 72) = 360` 格（`15.00s`），首尾回繞 MAD `2.854`、茶杯底 `y=1021px <= 1025px`，同步更新源自第 0 格、吻合「展開嘅黑金摺扇」讀屏描述之逐像素對齊靜態首幀圖；CSS、19/19 核准文案、`entry-intro-v26.mp4`、`seat-end-v26.jpg` 及播片互動邏輯零改動。
+
+| 檔案 | 對應階段與來源說明 | 尺寸／時長 | 檔案體積 | SHA-256（前 16 碼） |
+| --- | --- | --- | --- | --- |
+| `assets/cover-tea-fan-loop.mp4` | 30.00 秒中等輕鬆節奏雙層錯相持續輕撥＋順向茶煙封面片（母片 `V5-Master12s-SitTeaFan.mp4` 主畫面 `F196–F218` 放緩 `60` 格×12＋茶煙 `F196–F285` 順向遮罩 `72` 格×10，720 格、H.264 High L3.1 `yuv420p`、無聲 `-an`、`faststart` `moov@32 < mdat@8043`） | 720 × 1280 ／ 30.00s | 4,011,014 bytes（3.83 MiB） | `582e4ce96a8bfb7c` |
+| `assets/cover-tea-fan-poster.jpg` | 逐像素對齊靜態首幀／減少動態降級圖（源自新 `cover-tea-fan-loop.mp4` 第 0 格，`q=2`，RGB MAD `1.128/255`，展開黑金摺扇） | 720 × 1280 | 111,279 bytes（108.7 KB） | `5d818a09b60deadc` |
+
+# 0.26.5｜11.00 秒「玄持續不斷輕撥摺扇＋茶煙 100% 順向上飄」雙層錯相封面（0 付費生成）
+
+依視覺動效規格（`v0265-cover-fan-continuous/visual/cover-fan-continuous-spec.md`）進行單資產替換：徹底剷走 `v0.26.4` 收扇與九爺倒轉抬頭動作及茶煙倒吸破綻，採用雙層錯相獨立循環（主畫面 `V5-Master12s-SitTeaFan.mp4` `F196–F218` 44 格物理對稱純輕撥×6 ＋ 前景茶煙 `F196–F285` 66 格餘弦 crossfade 純順向上飄遮罩×4，共 `264` 格原生 24fps = `11.000s`，`264/264` 茶煙順向上飄、0 重複凍結格、0 插幀鬼影、首尾回繞 MAD `3.042`、茶杯底 `y=1021px <= 1025px`），並同步更新源自第 0 格、吻合「展開嘅黑金摺扇」讀屏描述之逐像素對齊靜態首幀圖；CSS、19/19 核准文案、`entry-intro-v26.mp4`、`seat-end-v26.jpg` 及播片互動邏輯零改動。
+
+| 檔案 | 對應階段與來源說明 | 尺寸／時長 | 檔案體積 | SHA-256（前 16 碼） |
+| --- | --- | --- | --- | --- |
+| `assets/cover-tea-fan-loop.mp4` | 11.00 秒雙層錯相持續輕撥＋順向茶煙封面片（母片 `V5-Master12s-SitTeaFan.mp4` 主畫面 `F196–F218`×6＋茶煙 `F196–F285` 順向遮罩×4，264 格、H.264 High L3.1 `yuv420p`、無聲 `-an`、`faststart` `moov@32 < mdat@3503`） | 720 × 1280 ／ 11.00s | 2,080,491 bytes（1.98 MiB） | `910552ca87985444` |
+| `assets/cover-tea-fan-poster.jpg` | 逐像素對齊靜態首幀／減少動態降級圖（源自新 `cover-tea-fan-loop.mp4` 第 0 格，`q=2`，RGB MAD `1.137/255`，展開黑金摺扇） | 720 × 1280 | 114,335 bytes（111.7 KB） | `4dd1b891c4b7cd5b` |
+
+# 0.26.4｜11.50 秒單一大周期「玄撥扇」自然無縫長循環封面（0 付費生成）
+
+依視覺動效規格（`v0264-cover-fan-long-loop/visual/cover-fan-long-spec.md`）進行單資產替換：徹底消除 `v0.26.2`/`v0.26.3` 4.67 秒 1.17s 短促重複感，由既有高清母片 `V5-Master12s-SitTeaFan.mp4` 坐定後半段（避開 `0–5.5s` 推茶杯段）編成單一大周期自然循環 `F186 → F282 → F144 → F185`（`276` 格原生 24fps 實拍格、`11.500s`、0 重複凍結格、0 插幀鬼影、首尾回繞 MAD `3.169 < max 3.772`、茶杯底 `y=1021px <= 1025px`），並同步更新源自第 0 格、吻合「展開嘅黑金摺扇」讀屏描述之逐像素對齊靜態首幀圖；CSS、19/19 核准文案、`entry-intro-v26.mp4`、`seat-end-v26.jpg` 及播片互動邏輯零改動。
+
+| 檔案 | 對應階段與來源說明 | 尺寸／時長 | 檔案體積 | SHA-256（前 16 碼） |
+| --- | --- | --- | --- | --- |
+| `assets/cover-tea-fan-loop.mp4` | 11.50 秒單一大周期自然無縫撥扇封面片（母片 `V5-Master12s-SitTeaFan.mp4` `F186→F282→F144→F185`，276 格、H.264 High L3.1 `yuv420p`、無聲 `-an`、`faststart` `moov@32 < mdat@3527`） | 720 × 1280 ／ 11.50s | 2,024,554 bytes（1.93 MiB） | `4d871f5f1babbabe` |
+| `assets/cover-tea-fan-poster.jpg` | 逐像素對齊靜態首幀／減少動態降級圖（源自新 `cover-tea-fan-loop.mp4` 第 0 格，`q=2`，RGB MAD `1.119/255`，展開黑金摺扇） | 720 × 1280 | 108,222 bytes（105.7 KB） | `430fafd25888c80b` |
+
 # 0.26.2｜玄撥扇動態無縫循環封面＋逐像素對齊靜態降級首幀（0 付費生成）
 
 依 Task B 視覺規格（`v0262-cover-fan-loop/visual/cover-fan-spec.md`）整合：保留 `v0.26.1` 全數 19/19 核准文案、30 秒原生粵語開場片 `assets/entry-intro-v26.mp4`、片尾定鏡 `assets/seat-end-v26.jpg`、四視窗封面等比縮放與短屏五題免捲佈局；將靜態封面 `cover-tea-invite.jpg` 升級為無聲自動無縫循環撥扇片 `assets/cover-tea-fan-loop.mp4`（`autoplay loop muted playsinline`，去端點重複來回循環 112 格，茶杯底 `y=1021 <= 1025`）與逐像素對齊首幀降級圖 `assets/cover-tea-fan-poster.jpg`（`prefers-reduced-motion: reduce` 不請求封面片、直接靜態呈現）。

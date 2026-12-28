@@ -66,16 +66,18 @@ test('the desk waits for the film; a blocked click cannot choose a topic', () =>
     assert.equal(f.phase,'rpg-situation');
   } finally { f.restore(); }
 });
-test('integrated tea room: v0.24.0 comic speech bubble RPG dialogue replaces old cards and hands off to showAlias', () => {
+test('integrated tea room: Plan A watched & fallback RPG topic intros preserve real 5-topic palace mapping and hand off to showAlias', () => {
   const f=fixture(); try {
-    f.open(false);
+    f.open(false, 'watched');
     assert.equal(f.phase,'rpg-topic');
-    assert.match(f.html,/夜啦，出面咁大風雨，先飲杯熱茶。/);
-    assert.match(f.html,/心入面壓住邊件事？先揀一樣睇清。/);
-    assert.match(f.html,/唔使講晒，揀最瞓唔著嗰件先。/);
-    assert.match(f.html,/comic-bubble--xuan/);
+    assert.match(f.html,/唔使諗咁多，揀一樣先。/);
     assert.match(f.html,/comic-bubble--jiuye/);
-    assert.doesNotMatch(f.html,/rpg-card|茶室開場 1 \/ 3|出面咁大雨，飲杯熱茶定吓神先|今晚最想先拆邊一件事？|look-altar|<form|style=|on\w+=/);
+    assert.doesNotMatch(f.html,/comic-bubble--xuan|夜啦，出面咁大風雨|最近有咩事，令你最放唔低/);
+    f.open(false, 'fallback');
+    assert.equal(f.phase,'rpg-topic');
+    assert.match(f.html,/最近有咩事，令你最放唔低？/);
+    assert.match(f.html,/comic-bubble--xuan/);
+    assert.doesNotMatch(f.html,/rpg-card|茶室開場 1 \/ 3|夜啦，出面咁大風雨|出面咁大雨，飲杯熱茶定吓神先|今晚最想先拆邊一件事？|look-altar|<form|style=|on\w+=/);
     const pills = [...f.html.matchAll(/<button[^>]*class="rpg-pill" type="button" data-ziwei="rpg-topic" data-palace="([^"]+)" data-topic-id="([^"]+)"/g)];
     assert.deepEqual(pills.map(m=>m.slice(1)), [
       ['官祿','career'], ['田宅','family'], ['夫妻','love'], ['財帛','wealth'], ['命宮','life']

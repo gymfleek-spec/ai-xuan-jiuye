@@ -1,19 +1,21 @@
 export const RPG_DIALOGUE = Object.freeze({
-  version: '0.24.0-comic-rpg-spec',
+  version: '0.27.0-plan-a-rpg-spec',
   intro: Object.freeze({
-    bubbles: Object.freeze([
-      Object.freeze({
-        speaker: 'xuan',
-        text: '夜啦，出面咁大風雨，先飲杯熱茶。'
-      }),
-      Object.freeze({
-        speaker: 'xuan',
-        text: '心入面壓住邊件事？先揀一樣睇清。'
+    watched: Object.freeze({
+      jiuye: Object.freeze({
+        speaker: 'jiuye',
+        text: '唔使諗咁多，揀一樣先。'
       })
-    ]),
+    }),
+    fallback: Object.freeze({
+      xuan: Object.freeze({
+        speaker: 'xuan',
+        text: '最近有咩事，令你最放唔低？'
+      })
+    }),
     jiuye: Object.freeze({
       speaker: 'jiuye',
-      text: '唔使講晒，揀最瞓唔著嗰件先。'
+      text: '唔使諗咁多，揀一樣先。'
     })
   }),
   topics: Object.freeze([
