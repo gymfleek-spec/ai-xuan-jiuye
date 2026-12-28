@@ -1,3 +1,14 @@
+# 0.28.0｜Phase 1 雙影片固定舞台零閃切與持續循環入座背景（`seat-watching-loop.mp4`）
+
+依 Phase 1 規格（`v028-continuity-plan/visual-motion-plan.md` §1.1–§1.2）接入以 `assets/seat-push-tea-end.jpg` 首尾鎖幀生成之 8.00 秒無聲循環片 `assets/seat-watching-loop.mp4`（`720×1280`、`24fps`、192 格、H.264 `yuv420p`、無音軌、`+faststart`、`1,956,490 B`、首尾格 YUV SSIM `0.9894`、亮度差 `0.63%`）。取消 `meet()` 跨容器 DOM 搬移，於固定底層舞台設 `#scene-poster`（`z-index: 1`）、`#scene-video-a`（`z-index: 2`）、`#scene-video-b`（`z-index: 3`）及 `#scene-hold`（`z-index: 4`）；封面 `0` 預載、入場片穩播至 `t ≥ 18.0s` 背景預載 Video B、播畢 `ended` 經首格回調 `0ms` 同格交棒並於下一幀釋放 Video A；五題→1/2 情境→2/2 細節→過渡→生辰全程持續播唔重載；「直接揀問題」鎖當前格以 `220ms ease-out`（最長 `800ms` 逾時托底）柔化交棒至 `seat-watching-loop.mp4`／`seat-push-tea-end.jpg`；`prefers-reduced-motion: reduce` 全程維持 `0` MP4 請求；`320×568` 修正 `.art-frame` `translateY(-7%)` 與 `.consult-body` 上緣安全區確保四視窗玄與九爺雙眼神無遮擋。
+
+| 檔案 | 對應階段與來源說明 | 尺寸／時長 | 檔案體積 | SHA-256（前 16 碼） |
+| --- | --- | --- | --- | --- |
+| `assets/seat-watching-loop.mp4` | Phase 1 選項背景無縫循環片（Google Flow Omni 1.2 Flash 以 `seat-push-tea-end.jpg` 鎖首尾幀，來源 `v028-continuity-plan/assets/seat-watching-loop.mp4`，`24fps`、192 格、無音軌、`+faststart`、SSIM `0.9894`） | 720 × 1280 ／ 8.00s | 1,956,490 bytes（1.87 MiB） | `1473ef4fff6a74cb` |
+| `assets/entry-push-tea.mp4` | 沿用 `v0.27.1` 高清 29.92 秒雨夜石級開場片（原檔不變，6000ms 首格逾時） | 720 × 1280 ／ 29.92s | 10,447,462 bytes（9.96 MiB） | `b1aea4e0392bbb27` |
+| `assets/seat-push-tea-end.jpg` | 沿用 `v0.27.1` 末格入座定鏡靜圖與減少動態／冷網托底圖（原檔不變） | 720 × 1280 | 117,869 bytes（115.1 KB） | `481442b975664083` |
+| `assets/cover-tea-fan-loop.mp4` | 沿用 `v0.26.8` 30.00 秒 R2 高清銳化 1080p 動態封面片（不變） | 1080 × 1920 ／ 30.00s | 8,884,413 bytes（8.47 MiB） | `e9b00ddd564f7994` |
+
 # 0.27.0｜方案 A 隔離候選接入高清 29.92 秒雨夜石級開場片與末格入座靜圖（零重壓、0 付費生成）
 
 依用戶拍板收貨之高清開場成片 `entry-intro-from-6s-slow-v1.mp4`（由原片第 6 秒雨夜燈籠石級第一身視角起，0.72× 光流補格慢行對齊開場三句粵語獨白，接九巷木門開啟、玄推茶邀請與觀眾入座結尾，內嵌乾淨工作室繁中字幕）及對應末格入座靜圖 `entry-intro-from-6s-end.jpg` 原檔逐位元直入 `assets/entry-push-tea.mp4` 與 `assets/seat-push-tea-end.jpg`（全程零降碼率重壓）；完整保留 `v0.26.8` 1080×1920 高清動態封面 `cover-tea-fan-loop.mp4`（`e9b00ddd564f7994`）與首幀 `cover-tea-fan-poster.jpg`（`88f9d7aadea5536e`）、已鎖定首屏新文案、任意格無雙扇鬼影切入、1.5 秒首格逾時與 2.5 秒卡播保護，同時將整段播放最大上限調升至 `38000ms` 配合 `29.917s` 完整播完，並停用網頁端額外字幕槽顯示以杜絕雙重字幕。

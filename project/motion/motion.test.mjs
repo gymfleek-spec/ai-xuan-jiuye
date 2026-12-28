@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  attachLoopVideo,
   attachSceneSequence,
   beatForTime,
   selectEntryStartTime,
@@ -11,6 +12,9 @@ import {
   TEAROOM_ENTRY_MAX_DURATION_MS,
   TEAROOM_ENTRY_PLAYBACK_RATE,
   TEAROOM_ENTRY_STALL_TIMEOUT_MS,
+  TEAROOM_SEAT_LOOP_PRELOAD_AT_S,
+  TEAROOM_SKIP_FADE_MS,
+  TEAROOM_SKIP_HANDOFF_TIMEOUT_MS,
   TEAROOM_IDLE_ANNOUNCE,
   TEAROOM_ENTRY_ANNOUNCE,
   TEAROOM_SEAT_ANNOUNCE,
@@ -36,6 +40,12 @@ class TrackedTarget extends EventTarget {
 class FakeVideo extends TrackedTarget {
   tagName = 'VIDEO';
   attributes = new Map();
+  classes = new Set();
+  classList = {
+    add: name => this.classes.add(name),
+    remove: name => this.classes.delete(name),
+    contains: name => this.classes.has(name)
+  };
   currentSrc = '';
   currentTime = 0;
   duration = NaN;
@@ -624,6 +634,9 @@ test('Plan A HD 29.92s entry disables web subtitle overlay to prevent double sub
   assert.equal(TEAROOM_ENTRY_STALL_TIMEOUT_MS, 2500);
   assert.equal(TEAROOM_ENTRY_MAX_DURATION_MS, 38000);
   assert.equal(TEAROOM_ENTRY_HAS_EMBEDDED_SUBTITLES, true);
+  assert.equal(TEAROOM_SEAT_LOOP_PRELOAD_AT_S, 18);
+  assert.equal(TEAROOM_SKIP_HANDOFF_TIMEOUT_MS, 800);
+  assert.equal(TEAROOM_SKIP_FADE_MS, 220);
   assert.equal(TEAROOM_ENTRY_BEATS.length, 0);
   assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 0), null);
   assert.equal(beatForTime(TEAROOM_ENTRY_BEATS, 15), null);
@@ -639,6 +652,170 @@ test('Plan A HD 29.92s entry disables web subtitle overlay to prevent double sub
   assert.throws(() => player.setScene({ id: 'bad', src: 'entry-push-tea.mp4', poster: 'cover-tea-fan-poster.jpg', loop: false, playbackRate: 0 }), TypeError);
   assert.throws(() => player.setScene({ id: 'bad2', src: 'entry-push-tea.mp4', poster: 'cover-tea-fan-poster.jpg', loop: false, playbackRate: 5 }), TypeError);
   assert.throws(() => player.setScene({ id: 'bad3', src: 'entry-push-tea.mp4', poster: 'cover-tea-fan-poster.jpg', loop: false, firstFrameTimeoutMs: 0 }), TypeError);
+});
+
+test('Phase 1 v0.28.0: attachLoopVideo preloads silently, hands off at 0ms on first painted frame, survives visibility toggle without reload, and enforces zero MP4 on reduced motion', async () => {
+  const rafQueue = [];
+  const reduced = Object.assign(new TrackedTarget(), { matches: false });
+  const document = Object.assign(new TrackedTarget(), {
+    baseURI: 'https://fixture.invalid/journey/page.html',
+    hidden: false,
+    defaultView: {
+      matchMedia: () => reduced,
+      requestAnimationFrame: fn => { rafQueue.push(fn); return rafQueue.length; },
+      cancelAnimationFrame: id => { rafQueue[id - 1] = null; }
+    }
+  });
+  const videoB = new FakeVideo(document);
+  let pendingRvfc = null;
+  videoB.requestVideoFrameCallback = fn => { pendingRvfc = fn; return 1; };
+  videoB.cancelVideoFrameCallback = () => { pendingRvfc = null; };
+  let visibleCalls = 0, errorCalls = 0;
+  const loop = attachLoopVideo(videoB, {
+    onVisible: () => { visibleCalls++; },
+    onError: () => { errorCalls++; }
+  });
+
+  // Initial state: hidden, zero src, not preloaded/active
+  assert.equal(videoB.hidden, true);
+  assert.equal(videoB.src, '');
+  assert.equal(loop.isPreloaded(), false);
+  assert.equal(loop.isActive(), false);
+  assert.throws(() => loop.preload('https://evil.invalid/loop.mp4'), TypeError);
+
+  // 1. Background preload sets preload=auto, muted, loop, hidden=false, opacity 0 (no is-visible)
+  const loadsBefore = videoB.loadCalls;
+  assert.equal(loop.preload('seat-watching-loop.mp4'), true);
+  assert.equal(loop.isPreloaded(), true);
+  assert.equal(loop.isActive(), false);
+  assert.equal(videoB.hidden, false);
+  assert.equal(videoB.muted, true);
+  assert.equal(videoB.loop, true);
+  assert.equal(videoB.preload, 'auto');
+  assert.equal(videoB.classList.contains('is-visible'), false);
+  assert.equal(videoB.loadCalls, loadsBefore + 1);
+  // Idempotent preload does not reload
+  assert.equal(loop.preload('seat-watching-loop.mp4'), true);
+  assert.equal(videoB.loadCalls, loadsBefore + 1);
+
+  // 2. Activate plays without reloading, flips is-visible at 0ms on rVFC, and notifies onVisible on next animation frame
+  assert.equal(await loop.activate('seat-watching-loop.mp4'), true);
+  assert.equal(videoB.loadCalls, loadsBefore + 1, 'activate reuses preloaded stream without reloading');
+  assert.equal(videoB.playCalls, 1);
+  assert.equal(videoB.classList.contains('is-visible'), false, 'waits for first decoded frame before revealing');
+  assert.equal(visibleCalls, 0);
+  pendingRvfc();
+  assert.equal(videoB.classList.contains('is-visible'), true, '0ms flip to opacity:1 on first painted frame');
+  assert.equal(loop.isVisible(), true);
+  assert.equal(visibleCalls, 0, 'defers releasing Video A until next animation frame');
+  rafQueue.shift()();
+  assert.equal(visibleCalls, 1, 'onVisible fires on next frame after Video B is composited');
+
+  // 3. Re-activating same loop across consult steps never reloads or resets currentTime
+  videoB.currentTime = 3.5;
+  assert.equal(await loop.activate('seat-watching-loop.mp4'), true);
+  assert.equal(videoB.loadCalls, loadsBefore + 1);
+  assert.equal(videoB.currentTime, 3.5);
+
+  // 4. Visibility toggle pauses on hidden without unloading/resetting, resumes on return
+  document.hidden = true;
+  document.fire('visibilitychange');
+  assert.equal(videoB.paused, true);
+  assert.equal(videoB.currentTime, 3.5);
+  assert.equal(videoB.classList.contains('is-visible'), true);
+  document.hidden = false;
+  document.fire('visibilitychange');
+  assert.equal(videoB.paused, false);
+  assert.equal(videoB.loadCalls, loadsBefore + 1);
+
+  // 5. Dynamic reduced-motion unloads immediately and blocks further loads (0 MP4 requests)
+  reduced.matches = true;
+  reduced.fire('change');
+  assert.equal(videoB.hidden, true);
+  assert.equal(videoB.src, '');
+  assert.equal(loop.isActive(), false);
+  assert.equal(loop.isPreloaded(), false);
+  const loadsAtReduced = videoB.loadCalls;
+  assert.equal(loop.preload('seat-watching-loop.mp4'), false);
+  assert.equal(await loop.activate('seat-watching-loop.mp4'), false);
+  assert.equal(videoB.src, '');
+  assert.equal(videoB.loadCalls, loadsAtReduced);
+  assert.equal(errorCalls, 0);
+
+  loop.destroy();
+  assert.equal(videoB.count() + document.count() + reduced.count(), 0);
+});
+
+test('Phase 1 v0.28.0: onProgress fires cleanly for t>=18s preload (suppressed while waiting/stalled) and skip preserveFrame + releaseHold uses 220ms fade', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const reduced = Object.assign(new TrackedTarget(), { matches: false });
+  const document = Object.assign(new TrackedTarget(), {
+    baseURI: 'https://fixture.invalid/journey/page.html',
+    hidden: false,
+    defaultView: {
+      matchMedia: () => reduced,
+      requestAnimationFrame: fn => { fn(); return 1; },
+      cancelAnimationFrame() {}
+    }
+  });
+  const video = new FakeVideo(document);
+  video.videoWidth = 720; video.videoHeight = 1280;
+  let frameCb = null;
+  video.requestVideoFrameCallback = fn => { frameCb = fn; return 1; };
+  video.cancelVideoFrameCallback = () => { frameCb = null; };
+  const poster = { tagName: 'IMG', ownerDocument: document, src: '' };
+  const frameHold = new FakeCanvas();
+  const progress = [], completions = [];
+  const player = attachSceneSequence(video, poster, {
+    frameHold,
+    onState() {},
+    onComplete: e => completions.push(e),
+    onProgress: e => progress.push(e)
+  });
+
+  player.setScene({
+    id: 'entry',
+    src: 'entry-push-tea.mp4',
+    poster: 'cover-tea-fan-poster.jpg',
+    loop: false,
+    muted: false,
+    firstFrameTimeoutMs: TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS,
+    stallTimeoutMs: TEAROOM_ENTRY_STALL_TIMEOUT_MS,
+    maxDurationMs: TEAROOM_ENTRY_MAX_DURATION_MS
+  });
+  await player.play();
+  video.duration = 29.917;
+  // Waiting state suppresses onProgress
+  video.fire('waiting');
+  video.currentTime = 18.2;
+  video.fire('timeupdate');
+  assert.equal(progress.length, 0, 'waiting/loading state suppresses background preload trigger');
+  // Resume playing -> onProgress fires cleanly
+  video.fire('playing');
+  assert.equal(progress.at(-1).currentTime, 18.2);
+  // Stalled state suppresses same-time progress
+  video.fire('stalled');
+  video.fire('timeupdate');
+  assert.equal(progress.length, 1);
+
+  // Skip with preserveFrame captures current frame onto #scene-hold, cuts audio, survives desk setScene(keepHold:true), and fades out with 220ms skip class
+  assert.equal(player.skip({ preserveFrame: true }), true);
+  assert.deepEqual(completions, [{ id: 'entry', reason: 'skipped' }]);
+  assert.equal(video.muted, true);
+  assert.equal(video.src, '');
+  assert.equal(frameHold.hidden, false, 'skip preserveFrame keeps live frame locked on canvas');
+  assert.equal(frameHold.draws, 1);
+
+  player.setScene({ id: 'desk', src: null, poster: 'seat-push-tea-end.jpg', loop: false, keepHold: true, muted: true });
+  assert.equal(frameHold.hidden, false, 'keepHold preserves captured frame across desk transition');
+  player.releaseHold(true);
+  assert.equal(frameHold.classList.contains('is-skip-fade'), true, 'uses 220ms skip fade class');
+  assert.equal(frameHold.classList.contains('is-fading'), true);
+  t.mock.timers.tick(260);
+  assert.equal(frameHold.hidden, true, 'clears hold cleanly after 220ms fade');
+  assert.equal(frameHold.classList.contains('is-skip-fade'), false);
+
+  player.destroy();
 });
 
 test('source boundary: no form, chart, router, storage, polling, DOM creation or data/blob URLs', () => {

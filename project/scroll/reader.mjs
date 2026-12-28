@@ -1,4 +1,4 @@
-import { attachSceneSequence, TEAROOM_ENTRY_ANNOUNCE, TEAROOM_ENTRY_BEATS, TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS, TEAROOM_ENTRY_HAS_EMBEDDED_SUBTITLES, TEAROOM_ENTRY_MAX_DURATION_MS, TEAROOM_ENTRY_PLAYBACK_RATE, TEAROOM_ENTRY_STALL_TIMEOUT_MS, TEAROOM_FALLBACK_SEAT_ANNOUNCE, TEAROOM_IDLE_ANNOUNCE, TEAROOM_RITUAL_ANNOUNCE, TEAROOM_SEAT_ANNOUNCE } from '../motion/motion.mjs';
+import { attachLoopVideo, attachSceneSequence, TEAROOM_ENTRY_ANNOUNCE, TEAROOM_ENTRY_BEATS, TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS, TEAROOM_ENTRY_HAS_EMBEDDED_SUBTITLES, TEAROOM_ENTRY_MAX_DURATION_MS, TEAROOM_ENTRY_PLAYBACK_RATE, TEAROOM_ENTRY_STALL_TIMEOUT_MS, TEAROOM_FALLBACK_SEAT_ANNOUNCE, TEAROOM_IDLE_ANNOUNCE, TEAROOM_RITUAL_ANNOUNCE, TEAROOM_SEAT_ANNOUNCE, TEAROOM_SEAT_LOOP_PRELOAD_AT_S, TEAROOM_SKIP_HANDOFF_TIMEOUT_MS } from '../motion/motion.mjs';
 import { attachZiwei } from '../ziwei.js';
 import { attachResult, guardGrowthOffer } from './result.mjs';
 import { READING_TOPICS } from './chart.mjs';
@@ -6,14 +6,21 @@ import { TOPIC_CODE, track } from './analytics.mjs';
 
 const byId = id => document.getElementById(id);
 const threshold = byId('threshold'), report = byId('top'), dialog = byId('consult'), content = byId('story-content');
-const stage = byId('film-stage'), media = byId('scene-media'), video = byId('scene-video'), poster = byId('scene-poster');
+const stage = byId('film-stage'), media = byId('scene-media'), video = byId('scene-video-a'), loopVideo = byId('scene-video-b'), poster = byId('scene-poster');
 const enter = byId('enter'), skipEntry = byId('skip-entry'), soundToggle = byId('sound-toggle'), invitation = byId('invitation');
 const beatCaptionBox = byId('beat-caption'), beatCaption = byId('beat-caption-text'), sceneLive = byId('scene-live');
-const deskScene = byId('desk-scene'), panel = byId('consult-body');
+const panel = byId('consult-body');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const results = attachResult(report);
 const posterPreloads = new Map();
 const POSTER_READY_TIMEOUT_MS = 1500;
 let phase = 'home', soundEnabled = true, entryAudioMutedByBrowser = false, entryToken = 0, seatingPending = false, seatWaitDone = false;
+let seatLoopPreloaded = false, handoffMode = '', handoffTimer;
+
+function clearHandoffTimer() {
+  clearTimeout(handoffTimer);
+  handoffTimer = undefined;
+}
 
 function sameAssetUrl(actual, expected) {
   if (!actual || !expected) return false;
@@ -131,15 +138,24 @@ function syncThresholdStage(stageName, announce = '') {
 
 function paintStep(html, step) {
   dialog.dataset.phase = step;
+  media.dataset.consultPhase = step;
   content.innerHTML = '<div class="step-copy">' + html + '</div>';
   const isCinemaRitual = step === 'career-ritual' && Boolean(byId('ritual-stage'));
-  if (isCinemaRitual) dialog.dataset.ritual = 'cinema';
-  else dialog.removeAttribute('data-ritual');
+  if (isCinemaRitual) {
+    dialog.dataset.ritual = 'cinema';
+    media.dataset.ritual = 'cinema';
+  } else {
+    dialog.removeAttribute('data-ritual');
+    media.removeAttribute('data-ritual');
+  }
   const title = byId('dialog-title');
   title.tabIndex = -1;
   dialog.scrollTop = panel.scrollTop = 0;
   title.focus({ preventScroll: true });
   if (isCinemaRitual && stage.dataset.ritualVideo) {
+    clearHandoffTimer();
+    handoffMode = '';
+    seatLoop?.unload();
     poster.alt = TEAROOM_RITUAL_ANNOUNCE;
     if (sceneLive) sceneLive.textContent = TEAROOM_RITUAL_ANNOUNCE;
     if (player.setScene({
@@ -152,7 +168,12 @@ function paintStep(html, step) {
     }) && !document.hidden) {
       void player.play();
     }
-  } else if (step === 'career-ritual') player.pause();
+  } else if (step === 'career-ritual') {
+    clearHandoffTimer();
+    handoffMode = '';
+    seatLoop?.unload();
+    player.pause();
+  }
 }
 
 function showBook(reading) {
@@ -164,9 +185,13 @@ function showBook(reading) {
   byId('visit-question').textContent = question ? '「' + question + '」' : '';
   byId('visit-question').hidden = !question;
   byId('visit-answer').textContent = '九爺：' + reply;
+  clearHandoffTimer();
+  handoffMode = '';
   phase = 'reading';
+  seatLoop?.unload();
   player.pause();
   dialog.close();
+  threshold.hidden = true;
   content.replaceChildren();
   report.hidden = false;
   window.scrollTo(0, 0);
@@ -184,11 +209,54 @@ content.addEventListener('click', event => {
   }
 });
 
-function meet(entryMode = 'fallback') {
+function releasePrimaryToDesk() {
+  if (phase !== 'consult' || dialog.dataset.phase === 'career-ritual') return;
+  player.setScene({
+    id: 'desk',
+    src: null,
+    poster: stage.dataset.seatPoster,
+    loop: false,
+    preserveFrame: false,
+    muted: true
+  });
+}
+
+const seatLoop = loopVideo ? attachLoopVideo(loopVideo, {
+  onVisible() {
+    if (phase !== 'consult' || dialog.dataset.phase === 'career-ritual') return;
+    clearHandoffTimer();
+    if (handoffMode === 'watched') {
+      handoffMode = '';
+      releasePrimaryToDesk();
+    } else if (handoffMode === 'skip') {
+      handoffMode = '';
+      player.releaseHold(true);
+    } else {
+      handoffMode = '';
+    }
+  },
+  onError() {
+    if (phase !== 'consult' || dialog.dataset.phase === 'career-ritual') return;
+    clearHandoffTimer();
+    if (handoffMode === 'watched') {
+      handoffMode = '';
+      releasePrimaryToDesk();
+    } else if (handoffMode === 'skip') {
+      handoffMode = '';
+      player.releaseHold(true);
+    } else {
+      handoffMode = '';
+    }
+  }
+}) : null;
+
+function meet(entryMode = 'fallback', { fromSkip = false } = {}) {
   if (phase !== 'entering') return;
   const watched = entryMode === 'watched';
-  const deskPoster = watched ? stage.dataset.seatPoster : stage.dataset.doorPoster;
+  const deskPoster = stage.dataset.seatPoster || stage.dataset.doorPoster;
   const announce = watched ? TEAROOM_SEAT_ANNOUNCE : TEAROOM_FALLBACK_SEAT_ANNOUNCE;
+  const canPlayLoop = Boolean(seatLoop && stage.dataset.seatLoopVideo && !reducedMotion?.matches);
+  clearHandoffTimer();
   seatingPending = false;
   seatWaitDone = false;
   entryAudioMutedByBrowser = false;
@@ -196,16 +264,52 @@ function meet(entryMode = 'fallback') {
   delete threshold.dataset.phase;
   syncThresholdStage('seated', announce);
   poster.alt = announce;
-  player.setScene({
-    id: 'desk',
-    src: null,
-    poster: deskPoster,
-    loop: false,
-    preserveFrame: false,
-    muted: true
-  });
-  deskScene.append(media);
-  threshold.hidden = true;
+  if (deskPoster && !sameAssetUrl(poster.currentSrc || poster.src, deskPoster)) poster.src = deskPoster;
+  if (watched && canPlayLoop) {
+    handoffMode = 'watched';
+    void seatLoop.activate(stage.dataset.seatLoopVideo);
+  } else if (fromSkip && canPlayLoop) {
+    handoffMode = 'skip';
+    player.setScene({
+      id: 'desk',
+      src: null,
+      poster: deskPoster,
+      loop: false,
+      preserveFrame: false,
+      keepHold: true,
+      muted: true
+    });
+    handoffTimer = setTimeout(() => {
+      handoffTimer = undefined;
+      if (phase === 'consult' && handoffMode === 'skip') {
+        handoffMode = '';
+        player.releaseHold(true);
+      }
+    }, TEAROOM_SKIP_HANDOFF_TIMEOUT_MS);
+    void seatLoop.activate(stage.dataset.seatLoopVideo);
+  } else if (canPlayLoop) {
+    handoffMode = 'fallback';
+    player.setScene({
+      id: 'desk',
+      src: null,
+      poster: deskPoster,
+      loop: false,
+      preserveFrame: false,
+      muted: true
+    });
+    void seatLoop.activate(stage.dataset.seatLoopVideo);
+  } else {
+    handoffMode = '';
+    seatLoop?.unload();
+    player.setScene({
+      id: 'desk',
+      src: null,
+      poster: deskPoster,
+      loop: false,
+      preserveFrame: false,
+      muted: true
+    });
+  }
   dialog.showModal();
   ask(false, watched ? 'watched' : 'fallback');
 }
@@ -213,7 +317,7 @@ function meet(entryMode = 'fallback') {
 function seatWhenReady(afterReady = () => meet('watched')) {
   if (phase !== 'entering') return;
   const seatSrc = stage.dataset.seatPoster;
-  if (seatWaitDone || !seatSrc || isPosterDecoded(poster, seatSrc)) {
+  if (seatWaitDone || !seatSrc || isPosterDecoded(poster, seatSrc) || seatLoop?.isPreloaded?.()) {
     afterReady();
     return;
   }
@@ -236,10 +340,18 @@ const player = attachSceneSequence(video, poster, {
     if (id === 'entry' && state === 'playing') stageSeatPosterBehindVideo(entryToken);
     if (id === 'entry' && ['error', 'blocked', 'reduced'].includes(state)) meet('fallback');
   },
+  onProgress({ id, currentTime }) {
+    if (id !== 'entry' || phase !== 'entering' || seatLoopPreloaded || reducedMotion?.matches) return;
+    if (currentTime >= TEAROOM_SEAT_LOOP_PRELOAD_AT_S && stage.dataset.seatLoopVideo) {
+      seatLoopPreloaded = true;
+      seatLoop?.preload(stage.dataset.seatLoopVideo);
+    }
+  },
   onComplete({ id, reason }) {
     if (id !== 'entry' || phase !== 'entering') return;
     if (reason === 'ended') seatWhenReady(() => meet('watched'));
-    else if (reason === 'skipped' || reason === 'timeout') meet('fallback');
+    else if (reason === 'skipped') meet('fallback', { fromSkip: true });
+    else if (reason === 'timeout') meet('fallback');
   },
   onBeat({ id, beat }) {
     if (id !== 'entry' || phase !== 'entering') return;
@@ -255,22 +367,27 @@ const player = attachSceneSequence(video, poster, {
 function home(animate = true) {
   const wasReading = phase === 'reading';
   ++entryToken;
+  clearHandoffTimer();
+  handoffMode = '';
+  seatLoopPreloaded = false;
   seatingPending = false;
   seatWaitDone = false;
   entryAudioMutedByBrowser = false;
   phase = 'home';
   syncSoundToggle();
+  seatLoop?.unload();
   if (dialog.open) dialog.close();
   content.replaceChildren();
   dialog.removeAttribute('data-phase');
   dialog.removeAttribute('data-ritual');
+  media.removeAttribute('data-consult-phase');
+  media.removeAttribute('data-ritual');
   delete threshold.dataset.phase;
   report.hidden = true;
   if (wasReading) {
     results.clear();
     for (const n of ['edition-label', 'chart-label', 'visit-label', 'visit-question', 'visit-answer'].map(byId)) n.textContent = '';
   }
-  stage.prepend(media);
   panel.scrollTop = 0;
   threshold.hidden = false;
   if (invitation) invitation.hidden = false;
@@ -299,6 +416,9 @@ enter.addEventListener('click', () => {
   if (phase !== 'home') return;
   track('enter_room');
   ++entryToken;
+  clearHandoffTimer();
+  handoffMode = '';
+  seatLoopPreloaded = false;
   seatingPending = false;
   seatWaitDone = false;
   entryAudioMutedByBrowser = false;
@@ -345,7 +465,7 @@ soundToggle?.addEventListener('click', () => {
 
 skipEntry?.addEventListener('click', () => {
   if (phase !== 'entering') return;
-  player.skip();
+  player.skip({ preserveFrame: !reducedMotion?.matches });
 });
 
 byId('leave-desk').addEventListener('click', () => dialog.close());
@@ -366,10 +486,14 @@ function resumeScene() {
   if (document.hidden) return;
   if ((phase === 'home' && stage.dataset.doorVideo) || phase === 'entering' || (phase === 'consult' && dialog.dataset.phase === 'career-ritual' && dialog.dataset.ritual === 'cinema')) {
     void player.play();
+  } else if (phase === 'consult' && dialog.dataset.phase !== 'career-ritual') {
+    if (reducedMotion?.matches) seatLoop?.unload();
+    else if (seatLoop?.isActive?.()) void seatLoop.resume();
+    else if (stage.dataset.seatLoopVideo) void seatLoop?.activate(stage.dataset.seatLoopVideo);
   }
 }
 document.addEventListener('visibilitychange', resumeScene);
-matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', resumeScene);
+reducedMotion.addEventListener('change', resumeScene);
 addEventListener('pagehide', () => home(false));
 addEventListener('pageshow', e => { if (e.persisted) home(); });
 if (globalThis.iztro?.version === '2.6.5') {

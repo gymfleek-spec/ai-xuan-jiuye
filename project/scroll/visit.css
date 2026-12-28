@@ -37,6 +37,7 @@
   transition:top .35s ease;
 }
 #threshold[data-stage="entering"] .threshold-controls{top:max(12px,env(safe-area-inset-top))}
+#threshold[data-stage="seated"] .threshold-controls{opacity:0;visibility:hidden;pointer-events:none}
 .sound-toggle,.skip-entry{
   min-height:40px;padding:0 13px;border-radius:999px;
   border:1px solid rgba(214,178,100,.38);background:rgba(11,16,14,.68);
@@ -75,7 +76,7 @@
   50%{opacity:.92;transform:scale(1.015)}
 }
 .art-frame::after{
-  content:"";position:absolute;inset:auto 0 0;height:15%;pointer-events:none;z-index:4;
+  content:"";position:absolute;inset:auto 0 0;height:15%;pointer-events:none;z-index:5;
   background:linear-gradient(to bottom,transparent,#0d1211 96%);
 }
 #threshold[data-stage="threshold"] .art-frame::after{
@@ -87,8 +88,11 @@
   object-fit:cover;object-position:50% 0%;user-select:none;-webkit-user-drag:none;
 }
 .art-img{z-index:1}
-.art-video{z-index:2;pointer-events:none}
-.art-hold{z-index:3;pointer-events:none;opacity:1;transition:opacity .3s ease-out}
+.art-video,.art-video--primary{z-index:2;pointer-events:none}
+.art-video--loop{z-index:3;pointer-events:none;opacity:0}
+.art-video--loop.is-visible{opacity:1}
+.art-hold{z-index:4;pointer-events:none;opacity:1;transition:opacity .3s ease-out}
+.art-hold.is-skip-fade{transition:opacity .22s ease-out}
 .art-hold.is-fading{opacity:0}
 .art-video[hidden],.art-hold[hidden]{display:none}
 
@@ -119,20 +123,21 @@
   backdrop-filter:blur(6px);
 }
 
-/* Seated Tea Table Dialog (#consult) — exact portrait match to #threshold */
+/* Seated Tea Table Dialog (#consult) — transparent overlay over fixed backdrop stage (zero DOM reparenting) */
 #consult{
   --serif:var(--min);--sans:var(--body);color-scheme:dark;
-  width:var(--stage-w);max-width:100vw;height:100vh;height:100dvh;max-height:100dvh;
-  margin:0 auto;padding:0;overflow:hidden;border:0;background:#0d1211;color:#f7eed9;
-  box-shadow:0 0 0 1px rgba(214,178,100,.18),0 24px 80px rgba(0,0,0,.78);
+  inset:0;width:var(--stage-w);max-width:100vw;height:100vh;height:100dvh;max-height:100dvh;
+  margin:0 auto;padding:0;overflow:hidden;border:0;background:transparent;color:#f7eed9;
+  box-shadow:none;
 }
 @media(max-width:520px){#consult{box-shadow:none}}
-#consult::backdrop{background:rgba(7,10,9,.94)}
-#consult .desk-art{position:absolute;inset:0;z-index:1;overflow:hidden}
+#consult::backdrop{background:transparent}
+#consult .desk-art{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none;background:transparent}
 #consult[data-phase="career-ritual"]:not([data-ritual="cinema"]) .desk-art{display:none}
-#consult[data-phase="career-ritual"][data-ritual="cinema"] .art-frame{transform:translateY(0);transition:transform .45s cubic-bezier(.22,1,.36,1)}
-#consult:is([data-phase="rpg-topic"],[data-phase="rpg-situation"],[data-phase="rpg-followup"],[data-phase="rpg-bridge"]) .art-frame{transform:translateY(-4%);transition:transform .45s cubic-bezier(.22,1,.36,1)}
-#consult[data-phase="career-setup"] .art-frame{transform:translateY(-6%);transition:transform .45s cubic-bezier(.22,1,.36,1)}
+#scene-media[data-stage="seated"][data-consult-phase="career-ritual"]:not([data-ritual="cinema"]) .art-frame{opacity:0}
+#scene-media[data-stage="seated"][data-consult-phase="career-ritual"][data-ritual="cinema"] .art-frame{transform:translateY(0);transition:transform .45s cubic-bezier(.22,1,.36,1)}
+#scene-media[data-stage="seated"]:is([data-consult-phase="rpg-topic"],[data-consult-phase="rpg-situation"],[data-consult-phase="rpg-followup"],[data-consult-phase="rpg-bridge"]) .art-frame{transform:translateY(-4%);transition:transform .45s cubic-bezier(.22,1,.36,1)}
+#scene-media[data-stage="seated"][data-consult-phase="career-setup"] .art-frame{transform:translateY(-6%);transition:transform .45s cubic-bezier(.22,1,.36,1)}
 
 .consult-body{
   position:absolute;inset:auto 0 0;z-index:25;
@@ -142,7 +147,7 @@
   background:linear-gradient(to bottom,transparent 0%,rgba(13,16,15,.88) 12%,rgba(13,17,16,.97) 26%,#0d1211 100%);
 }
 #consult:is([data-phase="rpg-topic"],[data-phase="rpg-situation"],[data-phase="rpg-followup"],[data-phase="rpg-bridge"]) .consult-body{
-  max-height:58dvh;padding:20px 15px max(10px,env(safe-area-inset-bottom));
+  max-height:55dvh;padding:20px 15px max(10px,env(safe-area-inset-bottom));
   background:linear-gradient(to bottom,rgba(10,15,13,0) 0%,rgba(10,15,13,.62) 14%,rgba(10,15,13,.92) 34%,#0b110f 100%);
 }
 #consult[data-phase="career-setup"] .consult-body{
@@ -486,13 +491,16 @@
   .knock h1{margin-top:3px}
   .btn-luopan{min-height:48px;padding:9px 16px;gap:8px;margin-top:8px}
   #entry-foot,#viewer-help{margin-top:6px}
-  #consult:is([data-phase="rpg-topic"],[data-phase="rpg-situation"],[data-phase="rpg-followup"],[data-phase="rpg-bridge"]) .consult-body{
-    max-height:68dvh;padding:12px 12px max(6px,env(safe-area-inset-bottom));
+  #scene-media[data-stage="seated"]:is([data-consult-phase="rpg-topic"],[data-consult-phase="rpg-situation"],[data-consult-phase="rpg-followup"],[data-consult-phase="rpg-bridge"]) .art-frame{
+    transform:translateY(-7%);
   }
-  #consult[data-phase="rpg-topic"] .rpg-stage{gap:7px}
-  #consult[data-phase="rpg-topic"] .comic-stream{gap:5px;padding-top:4px}
-  #consult[data-phase="rpg-topic"] .comic-bubble{padding:6px 10px 7px}
-  #consult[data-phase="rpg-topic"] .comic-head{margin-bottom:2px}
+  #consult:is([data-phase="rpg-topic"],[data-phase="rpg-situation"],[data-phase="rpg-followup"],[data-phase="rpg-bridge"]) .consult-body{
+    max-height:57dvh;padding:10px 12px max(6px,env(safe-area-inset-bottom));
+  }
+  #consult:is([data-phase="rpg-topic"],[data-phase="rpg-situation"],[data-phase="rpg-followup"],[data-phase="rpg-bridge"]) .rpg-stage{gap:6px}
+  #consult:is([data-phase="rpg-topic"],[data-phase="rpg-situation"],[data-phase="rpg-followup"],[data-phase="rpg-bridge"]) .comic-stream{gap:5px;padding-top:4px}
+  #consult:is([data-phase="rpg-topic"],[data-phase="rpg-situation"],[data-phase="rpg-followup"],[data-phase="rpg-bridge"]) .comic-bubble{padding:6px 10px 7px}
+  #consult:is([data-phase="rpg-topic"],[data-phase="rpg-situation"],[data-phase="rpg-followup"],[data-phase="rpg-bridge"]) .comic-head{margin-bottom:2px}
   #consult[data-phase="rpg-topic"] .rpg-topic-grid{gap:6px}
 }
 .corner-bracket{position:absolute;width:9px;height:9px;color:#f4df9e;pointer-events:none}
@@ -519,7 +527,7 @@
   #consult{overflow-y:auto}
   #consult .desk-art{position:relative;height:42dvh}
   #consult .consult-body{position:relative;max-height:none;overflow:visible;padding-top:14px}
-  #consult:is([data-phase="interaction"],[data-phase="career-setup"]) .art-frame{transform:none}
+  #scene-media[data-stage="seated"] .art-frame{transform:none}
 }
 
 /* Strict reduced-motion downgrade */

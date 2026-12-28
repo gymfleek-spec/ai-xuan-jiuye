@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 
 const PLAN_A_BEATS = [];
 
-function visit() {
+function visit({ reduced = false } = {}) {
   const nodes = new Map(), events = {};
   const node = id => {
     if (nodes.has(id)) return nodes.get(id);
@@ -13,7 +13,7 @@ function visit() {
       id, dataset: {}, hidden: false, inert: false, open: false, disabled: false,
       scrollTop: 0, textContent: '', alt: '', children: [], handlers: {},
       addEventListener(k, fn) { this.handlers[k] = fn; },
-      removeAttribute(k) { delete this[k]; delete this.dataset[k.replace('data-', '')]; },
+      removeAttribute(k) { delete this[k]; delete this.dataset[k.replace('data-', '')]; delete this.dataset[k.replace('data-', '').replace(/-([a-z])/g, (_, c) => c.toUpperCase())]; },
       focus() {},
       replaceChildren(...kids) { this.children = kids; },
       append(k) { this.children.push(k); k.parentElement = this; },
@@ -32,12 +32,16 @@ function visit() {
   node('film-stage').dataset = {
     doorVideo: 'assets/cover-tea-fan-loop.mp4',
     entryVideo: 'assets/entry-push-tea.mp4',
+    seatLoopVideo: 'assets/seat-watching-loop.mp4',
     ritualVideo: 'assets/tea-ritual-ink.mp4',
     doorPoster: 'assets/cover-tea-fan-poster.jpg',
     seatPoster: 'assets/seat-push-tea-end.jpg'
   };
-  let callbacks, paint, deliver, opens = 0, plays = 0, pauses = 0, skips = 0;
-  const scenes = [], observed = [], mutedCalls = [], askCalls = [];
+  let callbacks, loopCallbacks, paint, deliver, opens = 0, plays = 0, pauses = 0, skips = 0;
+  let loopPreloaded = false, loopActive = false, loopVisible = false;
+  const scenes = [], observed = [], mutedCalls = [], askCalls = [], skipCalls = [], releaseHoldCalls = [];
+  const loopEvents = [];
+  const motionMedia = { matches: reduced, addEventListener: (name, fn) => { events['motion-' + name] = fn; } };
   const document = {
     hidden: false,
     getElementById: id => id === 'ritual-stage' ? (nodes.get('story-content')?.innerHTML?.includes('id="ritual-stage"') ? node(id) : null) : (id === 'entry-voice' ? null : node(id)),
@@ -48,12 +52,16 @@ function visit() {
   runInNewContext(source, {
     document,
     window: { scrollTo() {} },
+    setTimeout,
+    clearTimeout,
     iztro: { version: '2.6.5' },
     TEAROOM_ENTRY_PLAYBACK_RATE: 1,
     TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS: 6000,
     TEAROOM_ENTRY_STALL_TIMEOUT_MS: 2500,
     TEAROOM_ENTRY_MAX_DURATION_MS: 38000,
     TEAROOM_ENTRY_HAS_EMBEDDED_SUBTITLES: true,
+    TEAROOM_SEAT_LOOP_PRELOAD_AT_S: 18,
+    TEAROOM_SKIP_HANDOFF_TIMEOUT_MS: 800,
     TEAROOM_ENTRY_BEATS: PLAN_A_BEATS,
     TEAROOM_ENTRY_ANNOUNCE: '雨夜沿燈籠石級行落九巷，推開暖燈木門步入茶室，玄輕推青花熱茶，邀請你坐低揀一件心事。',
     TEAROOM_IDLE_ANNOUNCE: '雨夜九巷茶室暖燈下，玄手持展開嘅黑金摺扇坐喺木枱左邊微笑邀客，戴綠玉墜嘅灰狐九爺坐喺右邊木凳，枱前放住一杯冒煙熱茶。',
@@ -64,8 +72,21 @@ function visit() {
     READING_TOPICS: { 田宅: { label: '家庭' } },
     guardGrowthOffer: v => v,
     track: (name, payload = {}) => observed.push([name, JSON.parse(JSON.stringify(payload))]),
-    matchMedia: () => ({ addEventListener: (name, fn) => { events['motion-' + name] = fn; } }),
+    matchMedia: () => motionMedia,
     addEventListener: (name, fn) => { events[name] = fn; },
+    attachLoopVideo: (_video, cb) => {
+      loopCallbacks = cb;
+      return {
+        preload(src) { loopPreloaded = true; loopEvents.push(['preload', src]); return true; },
+        activate(src) { loopPreloaded = true; loopActive = true; loopEvents.push(['activate', src]); return Promise.resolve(true); },
+        resume() { loopEvents.push(['resume']); return Promise.resolve(true); },
+        pause() { loopEvents.push(['pause']); },
+        unload() { loopPreloaded = false; loopActive = false; loopVisible = false; loopEvents.push(['unload']); },
+        isPreloaded: () => loopPreloaded,
+        isActive: () => loopActive,
+        isVisible: () => loopVisible
+      };
+    },
     attachSceneSequence: (_video, _poster, cb) => {
       callbacks = cb;
       return {
@@ -73,7 +94,8 @@ function visit() {
         play() { plays++; return Promise.resolve(true); },
         setMuted(m) { mutedCalls.push(m); return true; },
         pause() { pauses++; },
-        skip() { skips++; callbacks.onComplete({ id: 'entry', reason: 'skipped' }); return true; }
+        releaseHold(fast) { releaseHoldCalls.push(Boolean(fast)); },
+        skip(opts) { skips++; skipCalls.push(opts ? JSON.parse(JSON.stringify(opts)) : opts); callbacks.onComplete({ id: 'entry', reason: 'skipped' }); return true; }
       };
     },
     attachZiwei: (_dialog, _content, fn, done) => {
@@ -88,7 +110,9 @@ function visit() {
     attachResult: () => ({ show() {}, clear() {} })
   });
   return {
-    node, events, scenes, observed, mutedCalls, askCalls, document, callbacks: () => callbacks,
+    node, events, scenes, observed, mutedCalls, askCalls, skipCalls, releaseHoldCalls, loopEvents, motionMedia, document,
+    callbacks: () => callbacks,
+    loopCallbacks: () => loopCallbacks,
     pick: k => {
       node('consult').dataset.phase = 'rpg-topic';
       node('story-content').handlers.click({ target: { closest: () => ({ dataset: { palace: k } }) } });
@@ -103,7 +127,7 @@ function visit() {
   };
 }
 
-test('Plan A tearoom visit: looping fan cover -> 5-7s push-tea with synced captions -> watched seat-push-tea-end consult -> cinema ritual -> clean return to fan loop', () => {
+test('Phase 1 v0.28.0 dual-video visit: zero cover preload -> t>=18s Video B preload -> 0ms ended handoff without DOM move -> continuous consult loop -> ritual & return home', () => {
   const f = visit();
   assert.equal(f.scenes[0].id, 'home');
   assert.equal(f.scenes[0].src, 'assets/cover-tea-fan-loop.mp4', 'cover plays seamless 1080p fan loop');
@@ -111,6 +135,7 @@ test('Plan A tearoom visit: looping fan cover -> 5-7s push-tea with synced capti
   assert.equal(f.scenes[0].loop, true);
   assert.equal(f.scenes[0].muted, true);
   assert.equal(f.count().plays, 1, 'cover loop auto-starts play when visible');
+  assert.equal(f.loopEvents.filter(([e]) => e === 'preload' || e === 'activate').length, 0, 'cover phase triggers zero Video B preload');
   assert.equal(f.node('enter').disabled, false, 'CTA is clickable immediately without waiting for video download');
   assert.equal(f.node('invitation').inert, false);
   assert.equal(f.node('skip-entry').inert, true);
@@ -146,6 +171,13 @@ test('Plan A tearoom visit: looping fan cover -> 5-7s push-tea with synced capti
   assert.equal(f.node('beat-caption-text').textContent, '');
   assert.equal(f.node('scene-live').textContent, '雨夜沿燈籠石級行落九巷，推開暖燈木門步入茶室，玄輕推青花熱茶，邀請你坐低揀一件心事。');
 
+  // Entry progress < 18s must NOT preload Video B; t >= 18.0s preloads once
+  f.callbacks().onProgress({ id: 'entry', currentTime: 17.9, duration: 29.917 });
+  assert.equal(f.loopEvents.filter(([e]) => e === 'preload').length, 0, 'does not preload Video B before 18s');
+  f.callbacks().onProgress({ id: 'entry', currentTime: 18.0, duration: 29.917 });
+  f.callbacks().onProgress({ id: 'entry', currentTime: 24.0, duration: 29.917 });
+  assert.deepEqual(f.loopEvents.filter(([e]) => e === 'preload'), [['preload', 'assets/seat-watching-loop.mp4']]);
+
   // Even if onBeat fires during playback, web subtitle overlay stays hidden and empty (zero double subtitles)
   f.callbacks().onBeat({ id: 'entry', beat: { id: 'legacy', caption: '不應疊字', announce: '讀屏提示' } });
   assert.equal(f.node('beat-caption').hidden, true);
@@ -171,33 +203,48 @@ test('Plan A tearoom visit: looping fan cover -> 5-7s push-tea with synced capti
   assert.equal(f.node('sound-toggle').textContent, '聲音：開');
   assert.deepEqual(f.mutedCalls, [false, true, false]);
 
-  // Natural end keeps push-tea last frame (seat-push-tea-end.jpg) and passes watched mode
+  // Natural end activates Video B, keeps Video A on last frame until Video B paints first frame, and NEVER reparents #scene-media
+  const scenesBeforeEnd = f.scenes.length;
   f.callbacks().onComplete({ id: 'entry', reason: 'ended' });
   // Duplicate ended/skip/timeout after seating cannot re-open consult
   f.callbacks().onComplete({ id: 'entry', reason: 'timeout' });
   f.callbacks().onComplete({ id: 'entry', reason: 'skipped' });
   assert.equal(f.count().opens, 1);
   assert.deepEqual(f.askCalls, [{ skipIntro: false, introMode: 'watched' }]);
-  const deskScene = f.scenes.at(-1);
-  assert.equal(deskScene.id, 'desk');
-  assert.equal(deskScene.src, null);
-  assert.equal(deskScene.poster, 'assets/seat-push-tea-end.jpg', 'watched path preserves push-tea end frame so cup does not jump back');
-  assert.equal(deskScene.muted, true);
+  assert.equal(f.node('desk-scene').children.length, 0, 'zero DOM reparenting of #scene-media into #desk-scene');
+  assert.equal(f.node('threshold').hidden, false, 'fixed backdrop stage remains visible underneath transparent #consult');
+  assert.equal(f.node('threshold').dataset.stage, 'seated');
+  assert.equal(f.node('scene-media').dataset.stage, 'seated');
+  assert.equal(f.node('scene-media').dataset.consultPhase, 'rpg-topic');
+  assert.equal(f.scenes.length, scenesBeforeEnd, 'Video A stays on last frame until Video B first frame is painted');
+  assert.deepEqual(f.loopEvents.at(-1), ['activate', 'assets/seat-watching-loop.mp4']);
   assert.equal(f.node('beat-caption').hidden, true, 'captions hide once seated');
-  assert.equal(f.node('scene-media').parentElement.id, 'desk-scene');
   assert.equal(f.node('skip-entry').inert, true);
   assert.equal(f.node('consult').open, true);
 
+  // Next frame after Video B paints first frame -> Video A is cleanly released to desk
+  f.loopCallbacks().onVisible();
+  const deskScene = f.scenes.at(-1);
+  assert.equal(deskScene.id, 'desk');
+  assert.equal(deskScene.src, null);
+  assert.equal(deskScene.poster, 'assets/seat-push-tea-end.jpg');
+  assert.equal(deskScene.muted, true);
+
   const sceneCount = f.scenes.length;
+  const loopCount = f.loopEvents.length;
   for (const phase of ['rpg-topic', 'rpg-situation', 'rpg-followup', 'rpg-bridge', 'career-setup']) {
     f.node('consult-body').scrollTop = 320;
     f.paint('<h2 id="dialog-title">下一步</h2>', phase);
     assert.equal(f.node('consult-body').scrollTop, 0);
-    assert.equal(f.scenes.length, sceneCount, 'dialogue/intake steps keep seat poster without reload');
+    assert.equal(f.node('scene-media').dataset.consultPhase, phase);
+    assert.equal(f.scenes.length, sceneCount, 'dialogue/intake steps never touch Video A');
+    assert.equal(f.loopEvents.length, loopCount, 'dialogue/intake steps never reload, pause or reset Video B');
   }
 
+  // Non-cinema ritual unloads Video B and pauses Video A
   const pausesBefore = f.count().pauses;
   f.paint('<h2 id="dialog-title">為你點星</h2>', 'career-ritual');
+  assert.deepEqual(f.loopEvents.at(-1), ['unload']);
   assert.equal(f.count().pauses, pausesBefore + 1);
   const playsBefore = f.count().plays;
   f.events.visibilitychange();
@@ -210,6 +257,7 @@ test('Plan A tearoom visit: looping fan cover -> 5-7s push-tea with synced capti
   assert.equal(ritualScene.loop, false);
   assert.equal(ritualScene.muted, true);
   assert.equal(f.node('consult').dataset.ritual, 'cinema');
+  assert.equal(f.node('scene-media').dataset.ritual, 'cinema');
   const cinemaPlays = f.count().plays;
   f.events.visibilitychange();
   assert.equal(f.count().plays, cinemaPlays + 1, 'cinema ritual resumes playback on visibilitychange');
@@ -222,11 +270,13 @@ test('Plan A tearoom visit: looping fan cover -> 5-7s push-tea with synced capti
   });
   assert.deepEqual(f.observed, [['enter_room', {}], ['topic_selected', { topic: 'family' }], ['chart_generated', { topic: 'family' }]]);
   assert.equal(f.node('top').hidden, false);
+  assert.equal(f.node('threshold').hidden, true, 'reading view hides backdrop stage');
   assert.equal(f.count().pauses, pausesBefore + 2);
 
   const playsBeforeFinish = f.count().plays;
   f.node('finish').handlers.click();
-  assert.equal(f.node('scene-media').parentElement.id, 'film-stage');
+  assert.equal(f.node('desk-scene').children.length, 0);
+  assert.equal(f.node('threshold').hidden, false);
   assert.equal(f.scenes.at(-1).id, 'home');
   assert.equal(f.scenes.at(-1).src, 'assets/cover-tea-fan-loop.mp4');
   assert.equal(f.scenes.at(-1).poster, 'assets/cover-tea-fan-poster.jpg');
@@ -240,9 +290,10 @@ test('Plan A tearoom visit: looping fan cover -> 5-7s push-tea with synced capti
   assert.equal(f.node('sound-toggle').textContent, '入座聲：開');
 });
 
-test('leave-desk from consult restores muted looping cover-tea-fan-loop.mp4', () => {
+test('leave-desk from consult unloads Video B and restores muted looping cover-tea-fan-loop.mp4', () => {
   const f = visit();
   f.meet();
+  f.loopCallbacks().onVisible();
   assert.equal(f.node('consult').open, true);
   assert.equal(f.scenes.at(-1).id, 'desk');
   const playsBeforeLeave = f.count().plays;
@@ -250,7 +301,8 @@ test('leave-desk from consult restores muted looping cover-tea-fan-loop.mp4', ()
   assert.equal(f.node('consult').open, false);
   assert.equal(f.node('threshold').hidden, false);
   assert.equal(f.node('threshold').dataset.stage, 'threshold');
-  assert.equal(f.node('scene-media').parentElement.id, 'film-stage');
+  assert.equal(f.node('desk-scene').children.length, 0);
+  assert.deepEqual(f.loopEvents.at(-1), ['unload']);
   assert.equal(f.scenes.at(-1).id, 'home');
   assert.equal(f.scenes.at(-1).src, 'assets/cover-tea-fan-loop.mp4');
   assert.equal(f.scenes.at(-1).poster, 'assets/cover-tea-fan-poster.jpg');
@@ -271,26 +323,66 @@ test('pre-muting on cover starts entry video muted without affecting muted cover
   assert.equal(f.node('sound-toggle').textContent, '聲音：關');
 });
 
-test('skip, timeout, error, blocked and reduced-motion entry all seat immediately on static tearoom (cover-tea-fan-poster.jpg) in fallback mode', () => {
-  for (const mode of ['skip', 'timeout', 'error', 'blocked', 'reduced']) {
+test('skip locks live frame, switches poster to seat-push-tea-end.jpg, activates Video B and fades hold in 220ms; timeout/error/blocked also stay in tearoom; reduced-motion fires zero MP4', async () => {
+  // 1. Skip handoff: fast Video B decode triggers 220ms releaseHold immediately
+  {
     const f = visit();
     f.node('enter').handlers.click();
-    if (mode === 'skip') f.node('skip-entry').handlers.click();
-    else if (mode === 'timeout') f.callbacks().onComplete({ id: 'entry', reason: 'timeout' });
+    f.node('skip-entry').handlers.click();
+    assert.deepEqual(f.skipCalls, [{ preserveFrame: true }]);
+    assert.equal(f.node('consult').open, true);
+    assert.equal(f.count().opens, 1);
+    assert.deepEqual(f.askCalls, [{ skipIntro: false, introMode: 'fallback' }]);
+    assert.equal(f.scenes.at(-1).id, 'desk');
+    assert.equal(f.scenes.at(-1).poster, 'assets/seat-push-tea-end.jpg', 'skip never cuts back to open-fan cover poster');
+    assert.equal(f.scenes.at(-1).keepHold, true);
+    assert.deepEqual(f.loopEvents.at(-1), ['activate', 'assets/seat-watching-loop.mp4']);
+    assert.equal(f.releaseHoldCalls.length, 0);
+    f.loopCallbacks().onVisible();
+    assert.deepEqual(f.releaseHoldCalls, [true], 'releases hold with 220ms skip fade as soon as Video B paints');
+    f.node('leave-desk').handlers.click();
+  }
+
+  // 2. Skip handoff with slow network (>800ms): timeout releases hold to seat-push-tea-end.jpg without blocking
+  {
+    const f = visit();
+    f.node('enter').handlers.click();
+    f.node('skip-entry').handlers.click();
+    assert.equal(f.releaseHoldCalls.length, 0);
+    await new Promise(r => setTimeout(r, 860));
+    assert.deepEqual(f.releaseHoldCalls, [true], '800ms timeout fades hold out to seat-push-tea-end.jpg');
+    f.node('leave-desk').handlers.click();
+  }
+
+  // 3. Timeout, error, blocked stay on seat-push-tea-end.jpg + Video B in fallback mode
+  for (const mode of ['timeout', 'error', 'blocked']) {
+    const f = visit();
+    f.node('enter').handlers.click();
+    if (mode === 'timeout') f.callbacks().onComplete({ id: 'entry', reason: 'timeout' });
     else f.callbacks().onState({ id: 'entry', state: mode });
     assert.equal(f.node('consult').open, true, mode);
-    assert.equal(f.count().opens, 1, mode);
     assert.deepEqual(f.askCalls, [{ skipIntro: false, introMode: 'fallback' }], mode);
     assert.equal(f.scenes.at(-1).id, 'desk', mode);
-    assert.equal(f.scenes.at(-1).src, null, mode);
-    assert.equal(f.scenes.at(-1).poster, 'assets/cover-tea-fan-poster.jpg', mode);
-    assert.equal(f.scenes.at(-1).muted, true, mode);
+    assert.equal(f.scenes.at(-1).poster, 'assets/seat-push-tea-end.jpg', mode);
+    assert.deepEqual(f.loopEvents.at(-1), ['activate', 'assets/seat-watching-loop.mp4'], mode);
     assert.equal(f.node('skip-entry').inert, true, mode);
     assert.equal(f.node('beat-caption').hidden, true, mode);
   }
+
+  // 4. Reduced motion: strictly zero Video B preload/activate, static seat-push-tea-end.jpg
+  {
+    const f = visit({ reduced: true });
+    f.node('enter').handlers.click();
+    f.callbacks().onProgress({ id: 'entry', currentTime: 20.0, duration: 29.917 });
+    f.callbacks().onState({ id: 'entry', state: 'reduced' });
+    assert.equal(f.node('consult').open, true);
+    assert.deepEqual(f.askCalls, [{ skipIntro: false, introMode: 'fallback' }]);
+    assert.equal(f.scenes.at(-1).poster, 'assets/seat-push-tea-end.jpg');
+    assert.equal(f.loopEvents.filter(([e]) => e === 'preload' || e === 'activate').length, 0, 'reduced motion triggers zero Video B requests');
+  }
 });
 
-test('visibilitychange, motion preference change, pagehide and persisted pageshow manage playback cleanly', () => {
+test('visibilitychange, motion preference change, pagehide and persisted pageshow manage dual-video playback cleanly', () => {
   const f = visit();
   const homePlays = f.count().plays;
   f.document.hidden = true;
@@ -314,16 +406,19 @@ test('visibilitychange, motion preference change, pagehide and persisted pagesho
   assert.equal(f.count().plays, plays + 2);
 
   f.callbacks().onComplete({ id: 'entry', reason: 'ended' });
+  f.loopCallbacks().onVisible();
   f.paint('<h2 id="dialog-title">生辰</h2>', 'career-setup');
   const deskPlays = f.count().plays;
+  const resumesBefore = f.loopEvents.filter(([e]) => e === 'resume').length;
   f.events.visibilitychange();
-  assert.equal(f.count().plays, deskPlays, 'static desk poster does not call play on visibilitychange');
+  assert.equal(f.count().plays, deskPlays, 'consult visibilitychange does not restart Video A');
+  assert.equal(f.loopEvents.filter(([e]) => e === 'resume').length, resumesBefore + 1, 'consult visibilitychange resumes Video B');
 
   const setsBeforeHide = f.scenes.length;
   f.events.pagehide();
   assert.equal(f.scenes.length, setsBeforeHide, 'pagehide pauses without calling setScene/poster reload');
   assert.equal(f.node('consult').open, false);
-  assert.equal(f.node('scene-media').parentElement.id, 'film-stage');
+  assert.deepEqual(f.loopEvents.at(-1), ['unload']);
   f.events.pageshow({ persisted: true });
   assert.equal(f.scenes.length, setsBeforeHide + 1);
   assert.equal(f.scenes.at(-1).id, 'home');
@@ -331,7 +426,7 @@ test('visibilitychange, motion preference change, pagehide and persisted pagesho
   assert.equal(f.scenes.at(-1).loop, true);
 });
 
-test('Plan A page and styles preserve strict CSP hygiene, locked copy, synced caption slot, no legacy 30s story residue and responsive layout', () => {
+test('Phase 1 v0.28.0 page and styles preserve strict CSP hygiene, locked copy, dual-video z-index stack, zero DOM move, 320x568 eye-line safe zone and responsive layout', () => {
   const html = readFileSync(new URL('./page.html', import.meta.url), 'utf8');
   const visitCss = readFileSync(new URL('./visit.css', import.meta.url), 'utf8');
   const growthCss = readFileSync(new URL('./growth.css', import.meta.url), 'utf8');
@@ -340,10 +435,11 @@ test('Plan A page and styles preserve strict CSP hygiene, locked copy, synced ca
 
   assert.doesNotMatch(html, /\sstyle=|\son[a-z]+=/i);
   assert.doesNotMatch(html, /@@(?:ARRIVAL|ENTRY|LOBBY|DOOR|TEA_WINDOW|TEA_ENTRY_AUDIO|TEA_ENTRY_POSTER|TEA_SEAT_VIDEO)@@|tea-door-idle|cover-tea-invite|entry-intro-v26|seat-end-v26|30秒|先見佛龕|推門入座|直接入座|entry-voice|雕花木門|合起嘅黑金摺扇|飲杯茶，開始睇盤|窗外落緊雨，熱茶啱啱斟好|睇清命盤，搵返方向。/);
-  assert.doesNotMatch(readerSrc, /entry-voice|entryAudio(?!MutedByBrowser)|seatVideo|tea-door-idle|entry-intro-v26|seat-end-v26|推門入座|直接入座|30秒/);
+  assert.doesNotMatch(readerSrc, /entry-voice|entryAudio(?!MutedByBrowser)|seatVideo|tea-door-idle|entry-intro-v26|seat-end-v26|推門入座|直接入座|30秒|deskScene\.append|stage\.prepend/);
   assert.doesNotMatch(motionSrc, /周圍燈火咁光|廟街夜雨|雕花木門|30秒/);
   assert.match(html, /id="scene-poster"[^>]*width="1080" height="1920"/);
-  assert.match(html, /id="scene-video"[^>]*autoplay loop muted playsinline disablepictureinpicture disableremoteplayback/);
+  assert.match(html, /id="scene-video-a"[^>]*autoplay loop muted playsinline disablepictureinpicture disableremoteplayback/);
+  assert.match(html, /id="scene-video-b"[^>]*loop muted playsinline disablepictureinpicture disableremoteplayback/);
   assert.match(html, /id="threshold"[^>]*data-embedded-subtitles="true"/);
   assert.match(html, /id="beat-caption"[^>]*hidden/);
   for (const copy of [
@@ -358,14 +454,20 @@ test('Plan A page and styles preserve strict CSP hygiene, locked copy, synced ca
   ]) {
     assert.ok(html.includes(copy), 'missing Plan A copy: ' + copy);
   }
-  for (const marker of ['@@TEA_DOOR_VIDEO@@', '@@TEA_ENTRY_VIDEO@@', '@@TEA_RITUAL_VIDEO@@', '@@TEA_DOOR@@', '@@TEA_SEAT@@', '@@DESK@@', '@@SHARE_PORTRAIT@@', '@@BOOK_ART@@']) {
+  for (const marker of ['@@TEA_DOOR_VIDEO@@', '@@TEA_ENTRY_VIDEO@@', '@@TEA_SEAT_LOOP_VIDEO@@', '@@TEA_RITUAL_VIDEO@@', '@@TEA_DOOR@@', '@@TEA_SEAT@@', '@@DESK@@', '@@SHARE_PORTRAIT@@', '@@BOOK_ART@@']) {
     assert.ok(html.includes(marker), 'missing ' + marker);
   }
   assert.match(visitCss, /\.beat-caption\[hidden\],#threshold:not\(\[data-stage="entering"\]\) \.beat-caption,#threshold\[data-embedded-subtitles="true"\] \.beat-caption\{display:none!important\}/);
   assert.match(visitCss, /@keyframes teaWarmBreath\{/);
   assert.match(visitCss, /\.btn-luopan-text\{font:700 clamp\(15px,4\.3vw,17px\)\/1\.25 var\(--min\);letter-spacing:\.08em;/);
-  assert.match(visitCss, /\.art-hold\{[^}]*transition:opacity \.3s ease-out\}/);
+  assert.match(visitCss, /\.art-img\{z-index:1\}/);
+  assert.match(visitCss, /\.art-video,\.art-video--primary\{z-index:2;pointer-events:none\}/);
+  assert.match(visitCss, /\.art-video--loop\{z-index:3;pointer-events:none;opacity:0\}/);
+  assert.match(visitCss, /\.art-video--loop\.is-visible\{opacity:1\}/);
+  assert.match(visitCss, /\.art-hold\{z-index:4;[^}]*transition:opacity \.3s ease-out\}/);
+  assert.match(visitCss, /\.art-hold\.is-skip-fade\{transition:opacity \.22s ease-out\}/);
   assert.match(visitCss, /\.art-hold\.is-fading\{opacity:0\}/);
+  assert.match(visitCss, /#consult::backdrop\{background:transparent\}/);
   assert.match(visitCss, /#consult\[data-phase="career-ritual"\]:not\(\[data-ritual="cinema"\]\) \.desk-art\{display:none\}/);
   const setupBodyRule = visitCss.match(/#consult\[data-phase="career-setup"\] \.consult-body\{[^}]*\}/)?.[0] || '';
   assert.match(setupBodyRule, /max-height:58dvh/);
@@ -378,7 +480,8 @@ test('Plan A page and styles preserve strict CSP hygiene, locked copy, synced ca
   const shortScreenBlock = visitCss.match(/@media\(max-height:600px\)\{[\s\S]*?\n\}/)?.[0] || '';
   assert.match(shortScreenBlock, /\.btn-luopan\{min-height:48px;/);
   assert.doesNotMatch(shortScreenBlock, /min-height:44px|font-size:12px|font-size:21px|font-size:11\.5px/);
-  assert.match(shortScreenBlock, /max-height:68dvh/);
+  assert.match(shortScreenBlock, /translateY\(-7%\)/);
+  assert.match(shortScreenBlock, /max-height:57dvh/);
 });
 
 test('Plan A entry preloads seat-push-tea-end.jpg behind playing video, waits on natural end if needed, and seats immediately on skip', async () => {
@@ -399,7 +502,7 @@ test('Plan A entry preloads seat-push-tea-end.jpg behind playing video, waits on
     }
   }
   const nodes = new Map(), scenes = [], askCalls = [];
-  let callbacks, skips = 0;
+  let callbacks, loopCallbacks, skips = 0, loopPreloaded = false;
   const node = id => {
     if (nodes.has(id)) return nodes.get(id);
     const n = {
@@ -407,7 +510,7 @@ test('Plan A entry preloads seat-push-tea-end.jpg behind playing video, waits on
       scrollTop: 0, textContent: '', alt: '', children: [], handlers: {},
       addEventListener(k, fn) { this.handlers[k] = fn; },
       removeEventListener(k, fn) { if (this.handlers[k] === fn) delete this.handlers[k]; },
-      removeAttribute(k) { delete this[k]; delete this.dataset[k.replace('data-', '')]; },
+      removeAttribute(k) { delete this[k]; delete this.dataset[k.replace('data-', '')]; delete this.dataset[k.replace('data-', '').replace(/-([a-z])/g, (_, c) => c.toUpperCase())]; },
       focus() {},
       replaceChildren(...kids) { this.children = kids; },
       append(k) { this.children.push(k); k.parentElement = this; },
@@ -442,6 +545,7 @@ test('Plan A entry preloads seat-push-tea-end.jpg behind playing video, waits on
   node('film-stage').dataset = {
     doorVideo: 'assets/cover-tea-fan-loop.mp4',
     entryVideo: 'assets/entry-push-tea.mp4',
+    seatLoopVideo: 'assets/seat-watching-loop.mp4',
     ritualVideo: 'assets/tea-ritual-ink.mp4',
     doorPoster: 'assets/cover-tea-fan-poster.jpg',
     seatPoster: 'assets/seat-push-tea-end.jpg'
@@ -467,6 +571,8 @@ test('Plan A entry preloads seat-push-tea-end.jpg behind playing video, waits on
     TEAROOM_ENTRY_STALL_TIMEOUT_MS: 2500,
     TEAROOM_ENTRY_MAX_DURATION_MS: 38000,
     TEAROOM_ENTRY_HAS_EMBEDDED_SUBTITLES: true,
+    TEAROOM_SEAT_LOOP_PRELOAD_AT_S: 18,
+    TEAROOM_SKIP_HANDOFF_TIMEOUT_MS: 800,
     TEAROOM_ENTRY_BEATS: PLAN_A_BEATS,
     TEAROOM_ENTRY_ANNOUNCE: 'entry',
     TEAROOM_IDLE_ANNOUNCE: 'idle',
@@ -477,8 +583,21 @@ test('Plan A entry preloads seat-push-tea-end.jpg behind playing video, waits on
     READING_TOPICS: {},
     guardGrowthOffer: v => v,
     track() {},
-    matchMedia: () => ({ addEventListener() {} }),
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
     addEventListener() {},
+    attachLoopVideo: (_video, cb) => {
+      loopCallbacks = cb;
+      return {
+        preload() { loopPreloaded = true; return true; },
+        activate() { loopPreloaded = true; return Promise.resolve(true); },
+        resume() { return Promise.resolve(true); },
+        pause() {},
+        unload() { loopPreloaded = false; },
+        isPreloaded: () => loopPreloaded,
+        isActive: () => loopPreloaded,
+        isVisible: () => false
+      };
+    },
     attachSceneSequence: (_video, _poster, cb) => {
       callbacks = cb;
       return {
@@ -486,6 +605,7 @@ test('Plan A entry preloads seat-push-tea-end.jpg behind playing video, waits on
         play() { return Promise.resolve(true); },
         setMuted() { return true; },
         pause() {},
+        releaseHold() {},
         skip() { skips++; callbacks.onComplete({ id: 'entry', reason: 'skipped' }); return true; }
       };
     },
@@ -498,18 +618,18 @@ test('Plan A entry preloads seat-push-tea-end.jpg behind playing video, waits on
   assert.equal(preloaded.length, 1);
   assert.equal(preloaded[0].src, 'assets/seat-push-tea-end.jpg');
 
-  // 2. Skip seats immediately on static tearoom (cover-tea-fan-poster.jpg) without waiting for seat-push-tea-end.jpg
-  node('scene-video').hidden = false;
+  // 2. Skip seats immediately on seat-push-tea-end.jpg + Video B without blocking on poster download
+  node('scene-video-a').hidden = false;
   node('skip-entry').handlers.click();
   assert.equal(skips, 1, 'skip completes immediately without blocking on seat poster download');
   assert.equal(node('consult').open, true);
-  assert.equal(scenes.at(-1).poster, 'assets/cover-tea-fan-poster.jpg');
+  assert.equal(scenes.at(-1).poster, 'assets/seat-push-tea-end.jpg');
   assert.deepEqual(askCalls.at(-1), { skipIntro: false, introMode: 'fallback' });
 
   // 3. Return home then re-enter: when playing & seat-push-tea-end.jpg finishes preload, #scene-poster swaps behind video before ended
   node('consult').close();
   node('enter').handlers.click();
-  node('scene-video').hidden = false;
+  node('scene-video-a').hidden = false;
   callbacks.onState({ id: 'entry', state: 'playing' });
   preloaded[0].finishLoad(1080);
   await new Promise(r => setTimeout(r, 10));
@@ -518,6 +638,7 @@ test('Plan A entry preloads seat-push-tea-end.jpg behind playing video, waits on
   poster.finishLoad(1080);
   callbacks.onComplete({ id: 'entry', reason: 'ended' });
   assert.equal(node('consult').open, true, 'natural end opens consult synchronously with push-tea end frame in place');
+  loopCallbacks.onVisible();
   assert.equal(scenes.at(-1).poster, 'assets/seat-push-tea-end.jpg');
   assert.deepEqual(askCalls.at(-1), { skipIntro: false, introMode: 'watched' });
 });

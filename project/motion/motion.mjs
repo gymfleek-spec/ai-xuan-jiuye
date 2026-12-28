@@ -1,4 +1,5 @@
 const sceneOwners = new WeakMap();
+const loopOwners = new WeakMap();
 
 export const TEAROOM_IDLE_ANNOUNCE = '雨夜九巷茶室暖燈下，玄手持展開嘅黑金摺扇坐喺木枱左邊微笑邀客，戴綠玉墜嘅灰狐九爺坐喺右邊木凳，枱前放住一杯冒煙熱茶。';
 export const TEAROOM_ENTRY_ANNOUNCE = '雨夜沿燈籠石級行落九巷，推開暖燈木門步入茶室，玄輕推青花熱茶，邀請你坐低揀一件心事。';
@@ -11,6 +12,21 @@ export const TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS = 6000;
 export const TEAROOM_ENTRY_STALL_TIMEOUT_MS = 2500;
 export const TEAROOM_ENTRY_MAX_DURATION_MS = 38000;
 export const TEAROOM_ENTRY_HAS_EMBEDDED_SUBTITLES = true;
+export const TEAROOM_SEAT_LOOP_PRELOAD_AT_S = 18;
+export const TEAROOM_SKIP_HANDOFF_TIMEOUT_MS = 800;
+export const TEAROOM_SKIP_FADE_MS = 220;
+
+function resolveMediaAsset(document, value, kind) {
+  if (typeof value !== 'string' || !value.trim()) throw new TypeError('A media URL is required');
+  const base = new URL(document.baseURI), url = new URL(value, base);
+  const inline = kind === 'video' ? /^data:video\/mp4;base64,/i : /^data:image\/(png|jpeg|webp);base64,/i;
+  if (url.protocol === 'data:') {
+    if (!inline.test(value)) throw new TypeError('Unsupported inline media');
+  } else if (url.origin !== base.origin || url.protocol !== base.protocol || url.username || url.password) {
+    throw new TypeError('Only same-origin media or supported inline media is allowed');
+  }
+  return url.href;
+}
 
 // Studio Traditional Chinese subtitles are embedded directly in the HD entry film;
 // keep web overlay beats empty to prevent overlapping double subtitles.
@@ -49,7 +65,7 @@ export function beatForTime(beats, seconds) {
   return active;
 }
 
-export function attachSceneSequence(video, poster, { onState, onComplete, onBeat = null, onAudioFallback = null, frameHold = null }) {
+export function attachSceneSequence(video, poster, { onState, onComplete, onBeat = null, onAudioFallback = null, onProgress = null, frameHold = null }) {
   if (video?.tagName !== 'VIDEO' || poster?.tagName !== 'IMG' ||
       poster.ownerDocument !== video.ownerDocument ||
       typeof onState !== 'function' || typeof onComplete !== 'function') {
@@ -78,6 +94,7 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
     stopFade();
     if (frameHold) {
       frameHold.classList?.remove('is-fading');
+      frameHold.classList?.remove('is-skip-fade');
       frameHold.hidden = true;
       frameHold.width = frameHold.height = 0;
     }
@@ -87,6 +104,7 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
     stopFade();
     try {
       frameHold.classList?.remove('is-fading');
+      frameHold.classList?.remove('is-skip-fade');
       frameHold.width = video.videoWidth; frameHold.height = video.videoHeight;
       frameHold.getContext('2d').drawImage(video, 0, 0);
       frameHold.hidden = false;
@@ -94,20 +112,22 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
       return true;
     } catch { clearHold(); return false; }
   }
-  function fadeOutHold() {
+  function fadeOutHold(durationMs = HOLD_FADE_MS, fast = false) {
     if (!frameHold || frameHold.hidden) return;
     if (reduced.matches || !frameHold.classList || typeof frameHold.addEventListener !== 'function') {
       clearHold();
       return;
     }
     stopFade();
+    if (fast) frameHold.classList.add('is-skip-fade');
+    else frameHold.classList.remove('is-skip-fade');
     const generation = epoch;
     const done = event => {
       if (event && event.propertyName && event.propertyName !== 'opacity') return;
       if (disposed || epoch !== generation) return;
       clearHold();
     };
-    const timer = setTimeout(() => done(null), HOLD_FADE_MS + 40);
+    const timer = setTimeout(() => done(null), durationMs + 40);
     frameHold.addEventListener('transitionend', done);
     cancelFade = () => {
       clearTimeout(timer);
@@ -138,15 +158,7 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
     }
   }
   function asset(value, kind) {
-    if (typeof value !== 'string' || !value.trim()) throw new TypeError('A media URL is required');
-    const base = new URL(document.baseURI), url = new URL(value, base);
-    const inline = kind === 'video' ? /^data:video\/mp4;base64,/i : /^data:image\/(png|jpeg|webp);base64,/i;
-    if (url.protocol === 'data:') {
-      if (!inline.test(value)) throw new TypeError('Unsupported inline media');
-    } else if (url.origin !== base.origin || url.protocol !== base.protocol || url.username || url.password) {
-      throw new TypeError('Only same-origin media or supported inline media is allowed');
-    }
-    return url.href;
+    return resolveMediaAsset(document, value, kind);
   }
   function applyPlaybackRate(rate) {
     const value = Number.isFinite(rate) && rate > 0 ? rate : 1;
@@ -184,10 +196,10 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
       complete('timeout');
     }, remaining);
   }
-  function emit(next) {
+  function emit(next, keepHold = false) {
     if (disposed || !scene) return;
     next = reduced.matches ? 'reduced' : next;
-    if (['reduced', 'skipped', 'timeout', 'error', 'blocked'].includes(next)) clearHold();
+    if (['reduced', 'skipped', 'timeout', 'error', 'blocked'].includes(next) && !keepHold) clearHold();
     if (next === 'playing' && holding) {
       video.hidden = false;
       revealFrame();
@@ -248,20 +260,24 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
   function atEnd() {
     return video.ended || (Number.isFinite(video.duration) && video.duration > 0 && video.currentTime >= video.duration);
   }
-  function complete(reason) {
+  function complete(reason, { preserveFrame = false } = {}) {
     if (disposed || !scene || scene.completion) return false;
     const current = scene;
     current.completion = reason;
     clearTimers();
     ++request;
     wanted = false;
+    let kept = false;
     if (reason === 'skipped' || reason === 'timeout') {
-      unload();
+      kept = reason === 'skipped' && preserveFrame && !reduced.matches
+        ? (captureFrame() || (holding && Boolean(frameHold) && !frameHold.hidden))
+        : false;
+      unload(kept);
     } else {
       applyMuted(true);
       video.pause();
     }
-    emit(reason);
+    emit(reason, kept);
     if (!disposed && scene === current) onComplete({ id: current.id, reason });
     return true;
   }
@@ -286,6 +302,7 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
         if (!wanted) { video.pause(); return; }
         if (reduced.matches || document.hidden) stop();
         else {
+          current.stalled = false;
           applyPlaybackRate(current.playbackRate);
           syncBeat(video.currentTime);
           emit('playing');
@@ -293,6 +310,9 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
             lastMediaTime = Number.isFinite(video.currentTime) ? video.currentTime : 0;
             armStallTimer(current, generation);
             armMaxDurationTimer(current, generation);
+            if (state === 'playing' && typeof onProgress === 'function') {
+              onProgress({ id: current.id, currentTime: lastMediaTime, duration: video.duration });
+            }
           }
         }
       },
@@ -306,14 +326,23 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
         syncBeat(video.currentTime);
         if (!current.loop && hasFrame && Number.isFinite(video.currentTime) && video.currentTime !== lastMediaTime) {
           lastMediaTime = video.currentTime;
+          current.stalled = false;
           armStallTimer(current, generation);
+          if (state === 'playing' && typeof onProgress === 'function') {
+            onProgress({ id: current.id, currentTime: lastMediaTime, duration: video.duration });
+          }
         }
         if (current.held || current.holdAt === null || video.paused || video.currentTime < current.holdAt) return;
         current.held = true;
         stop('held');
       },
       waiting() { if (currentResource() && wanted) emit('loading'); },
-      stalled() { if (currentResource() && wanted && hasFrame && !current.loop) armStallTimer(current, generation); },
+      stalled() {
+        if (currentResource() && wanted && hasFrame && !current.loop) {
+          current.stalled = true;
+          armStallTimer(current, generation);
+        }
+      },
       ended,
       error() { if (currentResource(true) && video.error) stop('error'); }
     };
@@ -326,6 +355,7 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
     loop = false,
     holdAt = null,
     preserveFrame = false,
+    keepHold = false,
     holdFade = true,
     beats = null,
     playbackRate = 1,
@@ -348,6 +378,7 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
       id,
       holdAt,
       held: false,
+      stalled: false,
       src: src === null ? null : asset(src, 'video'),
       poster: asset(image, 'image'),
       loop,
@@ -377,7 +408,8 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
       emit(currentState);
       return !disposed && scene === current;
     }
-    const held = Boolean(next.src) && preserveFrame && captureFrame();
+    const held = (Boolean(next.src) && preserveFrame && captureFrame()) ||
+      (Boolean(keepHold) && holding && !reduced.matches && Boolean(frameHold) && !frameHold.hidden);
     unload(held);
     scene = next;
     state = '';
@@ -468,7 +500,12 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
       const current = scene;
       return setScene(current) ? play() : Promise.resolve(false);
     },
-    skip() { return complete('skipped'); },
+    skip(options) { return complete('skipped', options); },
+    releaseHold(fast = false) {
+      if (disposed || !frameHold || frameHold.hidden) return;
+      if (reduced.matches) clearHold();
+      else fadeOutHold(fast ? TEAROOM_SKIP_FADE_MS : HOLD_FADE_MS, fast);
+    },
     destroy() {
       if (disposed) return;
       disposed = true;
@@ -483,6 +520,185 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
   applyMuted(true);
   video.playsInline = true;
   video.preload = 'none';
+  reduced.addEventListener('change', preferenceChanged);
+  document.addEventListener('visibilitychange', visibilityChanged);
+  unload();
+  return controller;
+}
+
+export function attachLoopVideo(video, { onVisible = null, onError = null } = {}) {
+  if (video?.tagName !== 'VIDEO') throw new TypeError('A video element is required');
+  const document = video.ownerDocument;
+  const reduced = document.defaultView.matchMedia('(prefers-reduced-motion: reduce)');
+  loopOwners.get(video)?.destroy();
+  let epoch = 0, disposed = false, currentSrc = '', preloaded = false, active = false, visible = false;
+  let cancelFrame = null, cancelNext = null, listeners = null;
+
+  function cancelReveal() {
+    cancelFrame?.(); cancelFrame = null;
+    cancelNext?.(); cancelNext = null;
+  }
+  function scheduleNextFrame(generation, fn) {
+    const view = document.defaultView;
+    if (typeof view?.requestAnimationFrame === 'function') {
+      const id = view.requestAnimationFrame(() => {
+        cancelNext = null;
+        if (!disposed && active && epoch === generation) fn();
+      });
+      cancelNext = () => view.cancelAnimationFrame?.(id);
+    } else {
+      fn();
+    }
+  }
+  function revealFrame(generation) {
+    if (cancelFrame || visible) return;
+    const ready = () => {
+      cancelFrame = null;
+      if (disposed || !active || epoch !== generation || document.hidden || reduced.matches) return;
+      if (video.readyState < 2) { revealFrame(generation); return; }
+      visible = true;
+      video.classList?.add('is-visible');
+      scheduleNextFrame(generation, () => onVisible?.());
+    };
+    if (typeof video.requestVideoFrameCallback === 'function') {
+      const id = video.requestVideoFrameCallback(ready);
+      cancelFrame = () => video.cancelVideoFrameCallback?.(id);
+    } else {
+      const view = document.defaultView;
+      if (typeof view?.requestAnimationFrame === 'function') {
+        let id = view.requestAnimationFrame(() => { id = view.requestAnimationFrame(ready); });
+        cancelFrame = () => view.cancelAnimationFrame?.(id);
+      } else {
+        ready();
+      }
+    }
+  }
+  function bind(generation) {
+    listeners = {
+      error() {
+        if (disposed || epoch !== generation || !video.error) return;
+        const wasActive = active;
+        unload();
+        if (wasActive) onError?.();
+      }
+    };
+    for (const [name, fn] of Object.entries(listeners)) video.addEventListener(name, fn);
+  }
+  function unload() {
+    cancelReveal();
+    ++epoch;
+    active = preloaded = visible = false;
+    currentSrc = '';
+    if (listeners) {
+      for (const [name, fn] of Object.entries(listeners)) video.removeEventListener(name, fn);
+      listeners = null;
+    }
+    video.classList?.remove('is-visible');
+    video.pause();
+    video.autoplay = false;
+    video.defaultMuted = true;
+    video.muted = true;
+    video.setAttribute?.('muted', '');
+    video.loop = true;
+    video.playsInline = true;
+    video.preload = 'none';
+    video.removeAttribute('src');
+    video.load();
+    video.hidden = true;
+  }
+  function preload(src) {
+    if (disposed || reduced.matches || !src) return false;
+    const resolved = resolveMediaAsset(document, src, 'video');
+    if (preloaded && currentSrc === resolved && !video.error) return true;
+    if (preloaded || active || currentSrc) unload();
+    const generation = epoch;
+    currentSrc = resolved;
+    preloaded = true;
+    bind(generation);
+    video.loop = true;
+    video.defaultMuted = true;
+    video.muted = true;
+    video.setAttribute?.('muted', '');
+    video.playsInline = true;
+    video.autoplay = false;
+    video.preload = 'auto';
+    video.classList?.remove('is-visible');
+    video.hidden = false;
+    video.src = resolved;
+    video.load();
+    return true;
+  }
+  async function playActive(generation) {
+    if (disposed || !active || epoch !== generation || document.hidden || reduced.matches) return false;
+    video.loop = true;
+    video.defaultMuted = true;
+    video.muted = true;
+    try {
+      await video.play();
+    } catch {
+      if (!disposed && active && epoch === generation) {
+        unload();
+        onError?.();
+      }
+      return false;
+    }
+    if (disposed || !active || epoch !== generation || document.hidden || reduced.matches) {
+      video.pause();
+      return false;
+    }
+    if (!visible) revealFrame(generation);
+    return true;
+  }
+  async function activate(src) {
+    if (disposed || reduced.matches || !src) return false;
+    const resolved = resolveMediaAsset(document, src, 'video');
+    if (active && currentSrc === resolved && !video.error) {
+      if (!document.hidden && video.paused) return playActive(epoch);
+      return true;
+    }
+    if (!preload(src)) return false;
+    active = true;
+    if (document.hidden) return true;
+    return playActive(epoch);
+  }
+  function resume() {
+    if (disposed || !active || document.hidden || reduced.matches) return Promise.resolve(false);
+    if (!video.paused && visible) return Promise.resolve(true);
+    return playActive(epoch);
+  }
+  function pause() {
+    if (disposed || !active) return;
+    cancelReveal();
+    video.pause();
+  }
+  function visibilityChanged() {
+    if (disposed || !active) return;
+    if (document.hidden) pause();
+    else if (!reduced.matches) void resume();
+  }
+  function preferenceChanged() {
+    if (disposed) return;
+    if (reduced.matches) unload();
+  }
+  const controller = {
+    preload,
+    activate,
+    resume,
+    pause,
+    unload,
+    isPreloaded: () => preloaded,
+    isActive: () => active,
+    isVisible: () => visible,
+    destroy() {
+      if (disposed) return;
+      disposed = true;
+      unload();
+      reduced.removeEventListener('change', preferenceChanged);
+      document.removeEventListener('visibilitychange', visibilityChanged);
+      if (loopOwners.get(video) === controller) loopOwners.delete(video);
+    }
+  };
+  loopOwners.set(video, controller);
   reduced.addEventListener('change', preferenceChanged);
   document.addEventListener('visibilitychange', visibilityChanged);
   unload();
