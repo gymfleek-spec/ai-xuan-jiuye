@@ -1,11 +1,11 @@
 {
-  "version": "0.27.0",
+  "version": "0.27.1",
   "artwork": 8,
   "views": 5,
   "bytes": 25577158,
   "files": {
     "reading.css": "0ee759ea4186c4f869cbc5bb42e3115c3a328a9c01da848ef5034cbc35ea38cd",
-    "reading.js": "d7d979565ff581c1ab85ea2f40907db33a2ec81b9ce43294b4900ef2cac97a4d",
+    "reading.js": "eb6b4ce5ca83ff6aed587e14ee7aa0d3cf85c4d9c902e9d1fa944ca02e3b14a9",
     "iztro-2.6.5.js": "6d7993c30d76b4720ccd6c981893738e1c5d3d8c925115ea910c1a161c41882b",
     "THIRD_PARTY_NOTICES.txt": "4526a3a15a965dd493924833c9440aa4ec1f84950930239b7cc80186b7530dc3",
     "assets/cover-tea-fan-loop.mp4": "e9b00ddd564f7994d3de9fa9b2c6b25c4d8828094d1b7f3f93681e70777553ba",
@@ -16,7 +16,7 @@
     "assets/desk-same-room-v2.jpg": "a2dc24545c222ca43e7595b3377fa150d944c0267cb2dd3991586d11a722437e",
     "assets/jiuye-v2.png": "c84c245f23a724e0326d3773f58c44ca8beed3f3be35933c4918263f0ce63e25",
     "assets/book-seat.png": "ee57643cb7f8c548e74ff75cc01144113b0725e1e694c56cb5e26fe404e85d36",
-    "index.html": "8b1bf5e15446b1f7ddd4e3ba7f75809f3943868885f2dbc81bbe8e6979523ccd"
+    "index.html": "6d48aa6ff0254960f9f10836c10025c21b25594e4ba61ada14e6093a6b6e65ee"
   },
-  "portable_sha256": "05880c0647624a102f732061ba28355b025fc3a9341f51654c9554dd968ad561"
+  "portable_sha256": "f9cf4089d4152abd64584499d153fec41e51ad7356f8310afc9413ad60c3fa99"
 }

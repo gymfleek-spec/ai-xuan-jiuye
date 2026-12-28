@@ -414,10 +414,10 @@ test('fixture: unavailable canvas context and fallback rAF reveal work safely; r
   assert.equal(next.setScene(clip('later')), false);
 });
 
-test('Plan A push-tea entry: 1.5s first-frame timeout, 2.5s mid-playback stall protection, opaque cut (no ghosting), muted autoplay fallback, and single-fire completion', async t => {
+test('Plan A push-tea entry: 6s first-frame timeout, 2.5s mid-playback stall protection, opaque cut (no ghosting), muted autoplay fallback, and single-fire completion', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
 
-  // 1. First-frame load > 1.5s triggers timeout once, unloads, mutes and clears frame-hold
+  // 1. First-frame load survives 1.5s cold-cache wait and only triggers timeout at 6s, unloading, muting and clearing frame-hold
   {
     const { video, states, completions, frameHold, player } = fixture(false, true);
     player.setScene({ id: 'home', src: 'cover-tea-fan-loop.mp4', poster: 'cover-tea-fan-poster.jpg', loop: true });
@@ -437,8 +437,11 @@ test('Plan A push-tea entry: 1.5s first-frame timeout, 2.5s mid-playback stall p
     });
     assert.equal(frameHold.hidden, false, 'captures live cover frame before switching');
     const p = player.play();
-    t.mock.timers.tick(1499);
-    assert.equal(completions.length, 0);
+    t.mock.timers.tick(1500);
+    assert.equal(completions.length, 0, '1500ms cold-cache load must not trigger premature timeout');
+    assert.equal(states.at(-1).state, 'loading');
+    t.mock.timers.tick(4499);
+    assert.equal(completions.length, 0, '5999ms load must still await first frame');
     t.mock.timers.tick(1);
     assert.deepEqual(completions, [{ id: 'entry', reason: 'timeout' }]);
     assert.equal(states.at(-1).state, 'timeout');
@@ -449,6 +452,37 @@ test('Plan A push-tea entry: 1.5s first-frame timeout, 2.5s mid-playback stall p
     slow.resolve();
     assert.equal(await p, false);
     assert.equal(completions.length, 1);
+    player.destroy();
+  }
+
+  // 1b. Cold-cache first frame arriving after 1500ms (e.g. 2200ms) plays cleanly without timing out
+  {
+    const { video, states, completions, frameHold, player } = fixture(false, true);
+    player.setScene({ id: 'home', src: 'cover-tea-fan-loop.mp4', poster: 'cover-tea-fan-poster.jpg', loop: true });
+    await player.play();
+    const cold = deferred();
+    video.nextPlay = cold.promise;
+    player.setScene({
+      id: 'entry',
+      src: 'entry-push-tea.mp4',
+      poster: 'cover-tea-fan-poster.jpg',
+      loop: false,
+      preserveFrame: true,
+      holdFade: false,
+      muted: false,
+      firstFrameTimeoutMs: TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS,
+      stallTimeoutMs: TEAROOM_ENTRY_STALL_TIMEOUT_MS,
+      maxDurationMs: TEAROOM_ENTRY_MAX_DURATION_MS
+    });
+    const p = player.play();
+    t.mock.timers.tick(2200);
+    assert.equal(completions.length, 0, '2200ms cold-cache TTFB + decode stays within 6000ms window');
+    cold.resolve();
+    assert.equal(await p, true);
+    video.presentFrame();
+    assert.equal(frameHold.hidden, true);
+    assert.equal(states.at(-1).state, 'playing');
+    assert.equal(completions.length, 0);
     player.destroy();
   }
 
@@ -586,7 +620,7 @@ test('Plan A push-tea entry: 1.5s first-frame timeout, 2.5s mid-playback stall p
 
 test('Plan A HD 29.92s entry disables web subtitle overlay to prevent double subtitles, raises max duration to 38s, and validates bounds', () => {
   assert.equal(TEAROOM_ENTRY_PLAYBACK_RATE, 1);
-  assert.equal(TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS, 1500);
+  assert.equal(TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS, 6000);
   assert.equal(TEAROOM_ENTRY_STALL_TIMEOUT_MS, 2500);
   assert.equal(TEAROOM_ENTRY_MAX_DURATION_MS, 38000);
   assert.equal(TEAROOM_ENTRY_HAS_EMBEDDED_SUBTITLES, true);

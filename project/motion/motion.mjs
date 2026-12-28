@@ -7,7 +7,7 @@ export const TEAROOM_FALLBACK_SEAT_ANNOUNCE = '九巷茶室暖燈下，玄與戴
 export const TEAROOM_RITUAL_ANNOUNCE = '玄收起黑金摺扇，茶煙化作水墨流金托起古銅紫微羅盤；九爺轉頭凝望，胸前綠玉墜亮起翡翠靈光。';
 
 export const TEAROOM_ENTRY_PLAYBACK_RATE = 1;
-export const TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS = 1500;
+export const TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS = 6000;
 export const TEAROOM_ENTRY_STALL_TIMEOUT_MS = 2500;
 export const TEAROOM_ENTRY_MAX_DURATION_MS = 38000;
 export const TEAROOM_ENTRY_HAS_EMBEDDED_SUBTITLES = true;

@@ -50,7 +50,7 @@ function visit() {
     window: { scrollTo() {} },
     iztro: { version: '2.6.5' },
     TEAROOM_ENTRY_PLAYBACK_RATE: 1,
-    TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS: 1500,
+    TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS: 6000,
     TEAROOM_ENTRY_STALL_TIMEOUT_MS: 2500,
     TEAROOM_ENTRY_MAX_DURATION_MS: 38000,
     TEAROOM_ENTRY_HAS_EMBEDDED_SUBTITLES: true,
@@ -137,7 +137,7 @@ test('Plan A tearoom visit: looping fan cover -> 5-7s push-tea with synced capti
   assert.equal(entryScene.preserveFrame, true, 'captures live cover frame without jumping to frame 0');
   assert.equal(entryScene.holdFade, false, 'uses instant opaque cut to eliminate double-fan ghosting');
   assert.equal(entryScene.allowMutedFallback, true, 'audio rejection falls back to muted playback without blocking');
-  assert.equal(entryScene.firstFrameTimeoutMs, 1500);
+  assert.equal(entryScene.firstFrameTimeoutMs, 6000);
   assert.equal(entryScene.stallTimeoutMs, 2500);
   assert.equal(entryScene.maxDurationMs, 38000);
   assert.equal(entryScene.muted, false);
@@ -463,7 +463,7 @@ test('Plan A entry preloads seat-push-tea-end.jpg behind playing video, waits on
     clearTimeout,
     iztro: { version: '2.6.5' },
     TEAROOM_ENTRY_PLAYBACK_RATE: 1,
-    TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS: 1500,
+    TEAROOM_ENTRY_FIRST_FRAME_TIMEOUT_MS: 6000,
     TEAROOM_ENTRY_STALL_TIMEOUT_MS: 2500,
     TEAROOM_ENTRY_MAX_DURATION_MS: 38000,
     TEAROOM_ENTRY_HAS_EMBEDDED_SUBTITLES: true,
