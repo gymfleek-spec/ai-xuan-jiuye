@@ -7,7 +7,7 @@ import { attachZiwei } from './ziwei.js';
 
 const loaded = { self: {} };
 runInNewContext(readFileSync(new URL('./vendor/iztro-v2.6.5.min.js', import.meta.url), 'utf8'), loaded);
-function fixture(reduce=false,openBook) {
+function fixture(reduce=false,openBook,paintHook=null) {
   const prior = { document: globalThis.document, engine: globalThis.iztro, set: globalThis.setTimeout, clear: globalThis.clearTimeout, media: globalThis.matchMedia };
   const timers=new Map(); let last=0;
   globalThis.setTimeout=(fn,delay)=>{timers.set(++last,{fn,delay});return last;};
@@ -30,6 +30,7 @@ function fixture(reduce=false,openBook) {
   const open = attachZiwei(dialog, content, (copy, stage) => {
     html = copy; phase = stage; phases.push(stage);
     for (const id of Object.keys(nodes)) delete nodes[id];
+    return paintHook?.(copy, stage);
   },openBook);
   const click = (name, extra = {}) => handlers.click({ target: { closest: () => ({ dataset: { ziwei: name, ...extra } }) } });
   const type = (key, value) => handlers.input({ target: { dataset: { ziweiField: key }, value, removeAttribute() {} } });
@@ -702,7 +703,7 @@ test('no sales invitation in the existing safety, consent or financial-risk rout
  }
 });
 
-test('integrated tea room opens the same chart after its 8.1-second cinema ritual',()=>{
+test('integrated tea room opens the same chart after its 8.05-second cinema ritual',()=>{
   const received=[];const f=fixture(false,visit=>received.push(visit));
   try {
     for(const [time,branch,borrow] of [['19:30','午',true],['09:30','亥',false]]){
@@ -710,7 +711,7 @@ test('integrated tea room opens the same chart after its 8.1-second cinema ritua
       const n=received.length;assert.equal(f.phase,'career-ritual');
       assert.doesNotMatch(f.html,/六格/);
       assert.match(f.nodes['ritual-seal'].textContent,/命盤已成/);
-      assert.equal(f.timer().delay,8100);assert.equal(n,received.length);
+      assert.equal(f.timer().delay,8050);assert.equal(n,received.length);
       assert.match(f.nodes['ritual-lead'].textContent,/校準生辰星位/);
       assert.doesNotMatch(f.nodes['ritual-lead'].textContent,/1995|真太陽時/);
       f.tick();assert.equal(received.length,n+1);const v=received.at(-1);
@@ -848,8 +849,8 @@ test('integrated tea room: v0.22.0 cinema ritual shows real-chart 3 Chinese phra
     assert.match(f.nodes['ritual-line-1'].textContent, /土五局|水二局|木三局|金四局|火六局/);
     assert.match(f.nodes['ritual-line-2'].textContent, /官祿宮見武曲/);
     assert.match(f.nodes['ritual-line-3'].textContent, /邊步先值得用力/);
-    assert.equal(f.timer().delay, 8100);
-    // Skip button opens the book immediately without waiting 8.1s
+    assert.equal(f.timer().delay, 8050);
+    // Skip button opens the book immediately without waiting 8.05s
     f.click('skip-ritual');
     assert.ok(shown, 'skip-ritual opens book immediately');
     assert.equal(shown.alias, '阿澄');
@@ -866,7 +867,7 @@ test('integrated tea room: v0.22.0 cinema ritual shows real-chart 3 Chinese phra
     assert.equal(f.phase, 'career-ritual');
     assert.match(f.nodes['ritual-line-2'].textContent, /夫妻宮見/);
     assert.doesNotMatch(f.nodes['ritual-line-2'].textContent, /官祿宮/);
-    assert.equal(f.timer().delay, 8100);
+    assert.equal(f.timer().delay, 8050);
     f.tick();
     assert.ok(shown);
     assert.equal(shown.subject, '愛情');
@@ -883,4 +884,69 @@ test('integrated tea room: v0.22.0 cinema ritual shows real-chart 3 Chinese phra
     f.tick();
     assert.equal(shown.offer, false);
   } finally { f.restore(); }
+});
+
+test('integrated tea room: v0.29.1 media-driven ritual aligns reveal to ended / first-frame playing (8.05s) with 9.5s ceiling and fallback', () => {
+  // 1. Media-driven ritual arms 9.5s ceiling while decoding, re-arms 8.05s on first-frame playing, and reveals immediately on ended
+  {
+    const received = [];
+    let remaining = 0;
+    const f = fixture(false, v => received.push(v), (_html, stage) => stage === 'career-ritual' ? { mediaDriven: true, remainingMs: () => remaining } : undefined);
+    try {
+      f.start('官祿'); f.alias('阿澄'); f.born('1995-08-15', '09:30', 'male'); f.ask('點問升職？');
+      assert.equal(f.phase, 'career-ritual');
+      assert.equal(f.timer().delay, 9500, 'arms 9.5s ceiling while waiting for first decoded frame');
+      assert.equal(received.length, 0);
+
+      // First frame presented -> re-arms 8050ms aligned to playing start
+      f.open.onRitualMedia('playing');
+      assert.equal(f.timer().delay, 8050, 're-arms 8.05s timer from first decoded frame');
+      // Duplicate playing (e.g. tab resume) does not reset timer
+      const timerBeforeDup = f.timer();
+      f.open.onRitualMedia('playing');
+      assert.equal(f.timer(), timerBeforeDup);
+
+      // Natural video ended opens book immediately and prevents double delivery
+      f.open.onRitualMedia('ended');
+      assert.equal(received.length, 1);
+      assert.equal(f.timers.size, 0);
+      f.open.onRitualMedia('ended');
+      assert.equal(received.length, 1);
+    } finally { f.restore(); }
+  }
+
+  // 2. If 8.05s backup fires while video still has tail remaining, defers briefly so ended is not truncated; once remaining=0 opens book
+  {
+    const received = [];
+    let remaining = 180;
+    const f = fixture(false, v => received.push(v), (_html, stage) => stage === 'career-ritual' ? { mediaDriven: true, remainingMs: () => remaining } : undefined);
+    try {
+      f.start('夫妻'); f.alias('小晴'); f.born('1995-08-15', '09:30', 'female'); f.ask('');
+      f.open.onRitualMedia('playing');
+      assert.equal(f.timer().delay, 8050);
+      f.tick();
+      assert.equal(received.length, 0, 'defers while video still playing final tail');
+      assert.equal(f.timer().delay, 240, 'defers by remaining + 60ms grace');
+      remaining = 0;
+      f.tick();
+      assert.equal(received.length, 1, 'opens book cleanly once playback finishes');
+    } finally { f.restore(); }
+  }
+
+  // 3. First-frame timeout/error fallback degrades smoothly to 8.05s without hanging, and skip-ritual cuts immediately
+  {
+    const received = [];
+    const f = fixture(false, v => received.push(v), (_html, stage) => stage === 'career-ritual' ? { mediaDriven: true, remainingMs: () => 0 } : undefined);
+    try {
+      f.start('田宅'); f.alias('阿桐'); f.born('1995-08-15', '09:30', 'male'); f.ask('');
+      assert.equal(f.timer().delay, 9500);
+      f.open.onRitualMedia('fallback');
+      assert.ok(f.timer().delay <= 8050, 'fallback schedules reveal within 8.05s');
+      f.click('skip-ritual');
+      assert.equal(received.length, 1);
+      assert.equal(f.timers.size, 0);
+      f.open.onRitualMedia('ended');
+      assert.equal(received.length, 1, 'late ended after skip cannot double-open book');
+    } finally { f.restore(); }
+  }
 });

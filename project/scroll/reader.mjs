@@ -177,7 +177,7 @@ function paintStep(html, step) {
     syncRitualSoundToggle();
     poster.alt = TEAROOM_RITUAL_ANNOUNCE;
     if (sceneLive) sceneLive.textContent = TEAROOM_RITUAL_ANNOUNCE;
-    if (player.setScene({
+    const started = player.setScene({
       id: 'ritual',
       src: stage.dataset.ritualVideo,
       poster: stage.dataset.seatPoster,
@@ -189,8 +189,18 @@ function paintStep(html, step) {
       firstFrameTimeoutMs: TEAROOM_RITUAL_FIRST_FRAME_TIMEOUT_MS,
       stallTimeoutMs: TEAROOM_RITUAL_STALL_TIMEOUT_MS,
       maxDurationMs: TEAROOM_RITUAL_MAX_DURATION_MS
-    }) && !document.hidden) {
+    });
+    if (started && !document.hidden) {
       void player.play();
+    }
+    if (started) {
+      return {
+        mediaDriven: true,
+        remainingMs: () => {
+          if (video.paused || video.ended || !Number.isFinite(video.duration) || video.duration <= 0) return 0;
+          return Math.max(0, Math.ceil((video.duration - video.currentTime) * 1000));
+        }
+      };
     }
   } else if (step === 'career-ritual') {
     clearHandoffTimer();
@@ -386,8 +396,12 @@ const player = attachSceneSequence(video, poster, {
     if (id === 'entry' && state === 'playing') stageSeatPosterBehindVideo(entryToken);
     if (id === 'entry' && ['error', 'blocked', 'reduced'].includes(state)) meet('fallback');
     if (id === 'ritual' && phase === 'consult' && dialog.dataset.phase === 'career-ritual') {
-      if (state === 'playing' || ['error', 'blocked', 'timeout', 'reduced'].includes(state)) {
+      if (state === 'playing') {
         seatLoop?.unload();
+        ask.onRitualMedia?.('playing');
+      } else if (['error', 'blocked', 'timeout', 'reduced'].includes(state)) {
+        seatLoop?.unload();
+        ask.onRitualMedia?.('fallback');
       }
     }
   },
@@ -399,6 +413,11 @@ const player = attachSceneSequence(video, poster, {
     }
   },
   onComplete({ id, reason }) {
+    if (id === 'ritual' && phase === 'consult' && dialog.dataset.phase === 'career-ritual') {
+      if (reason === 'ended') ask.onRitualMedia?.('ended');
+      else if (reason === 'timeout') ask.onRitualMedia?.('fallback');
+      return;
+    }
     if (id !== 'entry' || phase !== 'entering') return;
     if (reason === 'ended') seatWhenReady(() => meet('watched'));
     else if (reason === 'skipped') meet('fallback', { fromSkip: true });

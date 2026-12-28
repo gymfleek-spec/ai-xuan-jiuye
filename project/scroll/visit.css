@@ -513,6 +513,13 @@
   #consult:is([data-phase="rpg-topic"],[data-phase="rpg-situation"],[data-phase="rpg-followup"],[data-phase="rpg-bridge"]) .comic-bubble{padding:6px 10px 7px}
   #consult:is([data-phase="rpg-topic"],[data-phase="rpg-situation"],[data-phase="rpg-followup"],[data-phase="rpg-bridge"]) .comic-head{margin-bottom:2px}
   #consult[data-phase="rpg-topic"] .rpg-topic-grid{gap:6px}
+  .ritual-bottom{padding:24px 14px max(12px,env(safe-area-inset-bottom));gap:6px}
+  .ritual-lead{font-size:12.5px;line-height:1.35;letter-spacing:.06em}
+  .ritual-phrases{gap:5px}
+  .ritual-phrase{padding:5px 9px;gap:7px}
+  .ritual-text{font-size:13px;line-height:1.35}
+  .ritual-seal-wrap{margin-top:0}
+  .ritual-seal--cinnabar{padding:3px 12px}
 }
 .corner-bracket{position:absolute;width:9px;height:9px;color:#f4df9e;pointer-events:none}
 .cb-tl{top:5px;left:5px;border-top:1.5px solid;border-left:1.5px solid}

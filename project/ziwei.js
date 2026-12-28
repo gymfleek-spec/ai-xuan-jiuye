@@ -528,10 +528,14 @@ export function attachZiwei(dialog, content, paint, openBook) {
     財帛: '先數清手上籌碼，再定去留。',
     命宮: '唔急住揀，先睇清全局。'
   });
+  const RITUAL_PLAYING_REVEAL_MS = 8050;
+  const RITUAL_MAX_REVEAL_MS = 9500;
   let finishRitual = null;
+  let ritualMediaHandler = null;
   function startRitual(reading) {
     clearTimeout(ritualTimer);
     finishRitual = null;
+    ritualMediaHandler = null;
     const topics = topicsForVisit();
     const offer = !skipAfterword(topics);
     const reduce = Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
@@ -547,21 +551,59 @@ export function attachZiwei(dialog, content, paint, openBook) {
       const line1 = ELEMENT_PHRASES[chart.fiveElementsClass] || (chart.fiveElementsClass + ' · 星氣漸聚，格局初現。');
       const line2 = palaceTitle(reading.palace) + '見' + first.name + '，重「' + first.theme + '」。';
       const line3 = JIUYE_RITUAL_LINES[reading.palace] || '唔急住揀，先睇清全局。';
-      paint(`<section class="ritual-stage" id="ritual-stage" data-ritual-cinema aria-label="玄與九爺起卦過渡"><h2 id="dialog-title" class="sr-only">玄與九爺為你起卦點星</h2><header class="ritual-top"><span class="ritual-badge">玄與九爺 · 紫微起卦</span><div class="ritual-actions"><button class="ritual-sound" id="ritual-sound" type="button" data-action="ritual-sound-toggle" aria-pressed="true" aria-label="起卦聲音已開啟，撳一下靜音">聲音：開</button><button class="ritual-skip" id="ritual-skip" type="button" data-ziwei="skip-ritual" aria-label="略過起卦動畫，直接打開命書">直接入卷 ›</button></div></header><div class="ritual-bottom"><p class="ritual-lead" id="ritual-lead" role="status"></p><ol class="ritual-phrases" id="ritual-phrases" aria-label="命盤簡略短語"><li class="ritual-phrase ritual-phrase--1"><span class="ritual-stamp" aria-hidden="true">命格</span><span class="ritual-text" id="ritual-line-1"></span></li><li class="ritual-phrase ritual-phrase--2"><span class="ritual-stamp" aria-hidden="true">關口</span><span class="ritual-text" id="ritual-line-2"></span></li><li class="ritual-phrase ritual-phrase--3"><span class="ritual-stamp" aria-hidden="true">九爺</span><span class="ritual-text" id="ritual-line-3"></span></li></ol><div class="ritual-seal-wrap"><span class="ritual-seal ritual-seal--cinnabar" id="ritual-seal">命盤已成 · 開卷</span></div></div></section>`, 'career-ritual');
+      const paintMeta = paint(`<section class="ritual-stage" id="ritual-stage" data-ritual-cinema aria-label="玄與九爺起卦過渡"><h2 id="dialog-title" class="sr-only">玄與九爺為你起卦點星</h2><header class="ritual-top"><span class="ritual-badge">玄與九爺 · 紫微起卦</span><div class="ritual-actions"><button class="ritual-sound" id="ritual-sound" type="button" data-action="ritual-sound-toggle" aria-pressed="true" aria-label="起卦聲音已開啟，撳一下靜音">聲音：開</button><button class="ritual-skip" id="ritual-skip" type="button" data-ziwei="skip-ritual" aria-label="略過起卦動畫，直接打開命書">直接入卷 ›</button></div></header><div class="ritual-bottom"><p class="ritual-lead" id="ritual-lead" role="status"></p><ol class="ritual-phrases" id="ritual-phrases" aria-label="命盤簡略短語"><li class="ritual-phrase ritual-phrase--1"><span class="ritual-stamp" aria-hidden="true">命格</span><span class="ritual-text" id="ritual-line-1"></span></li><li class="ritual-phrase ritual-phrase--2"><span class="ritual-stamp" aria-hidden="true">關口</span><span class="ritual-text" id="ritual-line-2"></span></li><li class="ritual-phrase ritual-phrase--3"><span class="ritual-stamp" aria-hidden="true">九爺</span><span class="ritual-text" id="ritual-line-3"></span></li></ol><div class="ritual-seal-wrap"><span class="ritual-seal ritual-seal--cinnabar" id="ritual-seal">命盤已成 · 開卷</span></div></div></section>`, 'career-ritual');
       get('ritual-lead').textContent = alias + ' · 玄展扇起卦，校準生辰星位……';
       get('ritual-line-1').textContent = line1;
       get('ritual-line-2').textContent = line2;
       get('ritual-line-3').textContent = line3;
       get('ritual-seal').textContent = '命盤已成 · 開卷';
       const stageNode = get('ritual-stage');
+      const mediaDriven = Boolean(paintMeta?.mediaDriven);
+      const ritualStartedAt = Date.now();
+      let mediaPlaying = false;
+      let mediaFallback = false;
+      let playingStartedAt = 0;
       const revealCinema = () => {
         if (!dialog.open || get('ritual-stage') !== stageNode) return;
         clearTimeout(ritualTimer);
         finishRitual = null;
+        ritualMediaHandler = null;
         deliverBook();
       };
+      const armPlayingTimer = (delay = RITUAL_PLAYING_REVEAL_MS) => {
+        clearTimeout(ritualTimer);
+        ritualTimer = setTimeout(() => {
+          if (!dialog.open || get('ritual-stage') !== stageNode) return;
+          const rem = typeof paintMeta?.remainingMs === 'function' ? paintMeta.remainingMs() : 0;
+          const elapsedSincePlay = Date.now() - playingStartedAt;
+          if (rem > 0 && elapsedSincePlay < RITUAL_MAX_REVEAL_MS) {
+            armPlayingTimer(Math.min(rem + 60, RITUAL_MAX_REVEAL_MS - elapsedSincePlay));
+            return;
+          }
+          revealCinema();
+        }, Math.max(0, delay));
+      };
       finishRitual = revealCinema;
-      ritualTimer = setTimeout(revealCinema, 8100);
+      ritualMediaHandler = event => {
+        if (!dialog.open || get('ritual-stage') !== stageNode) return;
+        if (event === 'ended') {
+          revealCinema();
+          return;
+        }
+        if (event === 'playing' && !mediaPlaying && !mediaFallback) {
+          mediaPlaying = true;
+          playingStartedAt = Date.now();
+          armPlayingTimer(RITUAL_PLAYING_REVEAL_MS);
+          return;
+        }
+        if (event === 'fallback' && !mediaFallback) {
+          mediaFallback = true;
+          const remaining = Math.max(0, RITUAL_PLAYING_REVEAL_MS - (Date.now() - ritualStartedAt));
+          clearTimeout(ritualTimer);
+          ritualTimer = setTimeout(revealCinema, remaining);
+        }
+      };
+      ritualTimer = setTimeout(revealCinema, mediaDriven ? RITUAL_MAX_REVEAL_MS : RITUAL_PLAYING_REVEAL_MS);
       return;
     }
     paint(`<p class="desk-speaker">${reading.label}　／　起盤</p><h2 id="dialog-title">為你點星</h2><section class="ritual-box" id="ritual-box"${openBook ? ' data-quick-ritual' : ''}><p class="ritual-name" id="ritual-name"></p><p id="ritual-birth" class="ritual-birth" role="status"></p><svg id="career-dial" viewBox="0 0 320 320" aria-hidden="true"></svg><span class="ritual-seal" id="ritual-seal"></span><p class="ritual-fact" id="ritual-fact"></p></section>${openBook ? '' : action('直接睇六格','read-comic','secondary')}`, 'career-ritual');
@@ -924,7 +966,9 @@ ${order.map((palace,i) => {
       catch { chart = null; document.getElementById('ziwei-error').textContent = '未能建立命盤。請核對資料或重新載入後再試；未有排盤結果。'; }
     }
   });
-  function clearVisit() { clearTimeout(ritualTimer); finishRitual=null; alias=question=relationship=chosenTopic=activeHouse=lastAction=''; cardFromChart=false; input=emptyInput(); focusPalace=''; rpgTopicId=rpgSituationId=rpgFollowUpId=''; topicIntroMode='fallback'; chart=reviewed=null; }
+  function clearVisit() { clearTimeout(ritualTimer); finishRitual=null; ritualMediaHandler=null; alias=question=relationship=chosenTopic=activeHouse=lastAction=''; cardFromChart=false; input=emptyInput(); focusPalace=''; rpgTopicId=rpgSituationId=rpgFollowUpId=''; topicIntroMode='fallback'; chart=reviewed=null; }
   dialog.addEventListener('close', () => { if (!dialog.open) { clearVisit(); active=false; } });
-  return (skipIntro, introMode = 'fallback') => { clearVisit(); active=true; topicIntroMode = introMode === 'watched' ? 'watched' : 'fallback'; if (skipIntro) showDate(); else showRpgTopic(topicIntroMode); };
+  const open = (skipIntro, introMode = 'fallback') => { clearVisit(); active=true; topicIntroMode = introMode === 'watched' ? 'watched' : 'fallback'; if (skipIntro) showDate(); else showRpgTopic(topicIntroMode); };
+  open.onRitualMedia = event => { ritualMediaHandler?.(event); };
+  return open;
 }

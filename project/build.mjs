@@ -41,8 +41,12 @@ for(const [key,[name,mime]] of Object.entries(media)){
   pub=pub.replaceAll(marker,path+'?v='+sha(bytes).slice(0,9));
   inline=inline.replaceAll(marker,()=> 'data:'+mime+';base64,'+bytes.toString('base64'));
 }
+const notFoundCss='*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#0d1211;color:#f3eee4;font:16px/1.75 "PingFang HK","Noto Sans TC","Microsoft JhengHei",sans-serif;display:grid;place-items:center}main.not-found{width:min(92vw,420px);padding:32px 24px;text-align:center;border:1px solid rgba(214,178,100,.42);border-radius:12px;background:radial-gradient(ellipse at top,#17261f,#0d1211 72%);box-shadow:0 18px 48px rgba(0,0,0,.65)}.eyebrow{margin:0;font-size:12px;letter-spacing:.18em;color:#e6c98e}h1{margin:10px 0 12px;font:700 22px/1.4 "Songti TC","Noto Serif TC",Georgia,serif;color:#fcf3dd}.lead{margin:0 0 22px;font-size:14.5px;color:#d6ccb8}.home-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:999px;border:1px solid rgba(244,223,158,.78);background:linear-gradient(180deg,#ecd093,#d4b064);color:#211c12;font-weight:700;text-decoration:none;letter-spacing:.08em}.home-link:focus-visible{outline:3px solid #f4df9e;outline-offset:3px}';
+const notFoundPolicy="default-src 'none'; style-src "+hashSrc(notFoundCss)+common;
+const notFoundPage=read(src,'404.html').replaceAll('@@VERSION@@',version).replace('@@POLICY@@',notFoundPolicy).replace('@@STYLE@@',()=>'<style>'+notFoundCss+'</style>');
 files.set('index.html',pub);
-for(const page of [pub,inline])assert.doesNotMatch(page,/@@[A-Z_]+@@|韓國範山|HK\$248/);
+files.set('404.html',notFoundPage);
+for(const page of [pub,inline,notFoundPage])assert.doesNotMatch(page,/@@[A-Z_]+@@|韓國範山|HK\$248/);
 assert.doesNotMatch(inline,/<script[^>]+src=|(?:src|href)="(?:art\/|reading\.|iztro-)/i);
 rmSync(output,{recursive:true,force:true});
 for(const [name,value] of files) out(join(output,name),value);

@@ -39,7 +39,7 @@ function visit({ reduced = false } = {}) {
   };
   let callbacks, loopCallbacks, paint, deliver, opens = 0, plays = 0, pauses = 0, unloads = 0, skips = 0;
   let loopPreloaded = false, loopActive = false, loopVisible = false;
-  const scenes = [], observed = [], mutedCalls = [], askCalls = [], skipCalls = [], releaseHoldCalls = [];
+  const scenes = [], observed = [], mutedCalls = [], askCalls = [], skipCalls = [], releaseHoldCalls = [], ritualMediaEvents = [];
   const loopEvents = [];
   const motionMedia = { matches: reduced, addEventListener: (name, fn) => { events['motion-' + name] = fn; } };
   const document = {
@@ -109,16 +109,18 @@ function visit({ reduced = false } = {}) {
     attachZiwei: (_dialog, _content, fn, done) => {
       paint = fn;
       deliver = done;
-      return (skipIntro, introMode) => {
+      const open = (skipIntro, introMode) => {
         opens++;
         askCalls.push({ skipIntro, introMode });
         paint('<h2 id="dialog-title">揀一件心事</h2>', 'rpg-topic');
       };
+      open.onRitualMedia = event => { ritualMediaEvents.push(event); };
+      return open;
     },
     attachResult: () => ({ show() {}, clear() {} })
   });
   return {
-    node, events, scenes, observed, mutedCalls, askCalls, skipCalls, releaseHoldCalls, loopEvents, motionMedia, document,
+    node, events, scenes, observed, mutedCalls, askCalls, skipCalls, releaseHoldCalls, ritualMediaEvents, loopEvents, motionMedia, document,
     callbacks: () => callbacks,
     loopCallbacks: () => loopCallbacks,
     pick: k => {
@@ -503,6 +505,9 @@ test('Phase 1 v0.28.0 page and styles preserve strict CSP hygiene, locked copy, 
   assert.match(visitCss, /\.ritual-sound,\.ritual-skip\{/);
   assert.match(shortScreenBlock, /translateY\(-7%\)/);
   assert.match(shortScreenBlock, /max-height:57dvh/);
+  assert.match(shortScreenBlock, /\.ritual-bottom\{padding:24px 14px max\(12px,env\(safe-area-inset-bottom\)\);gap:6px\}/);
+  assert.match(shortScreenBlock, /\.ritual-lead\{font-size:12\.5px;line-height:1\.35;letter-spacing:\.06em\}/);
+  assert.match(shortScreenBlock, /\.ritual-phrases\{gap:5px\}/);
 });
 
 test('Phase 2 v0.29.0 cinema ritual: zero-flash Video B handoff, sound inheritance, allowMutedFallback, bidirectional sound toggle, instant audio cutoff on skip/book, and reduced-motion 0 MP4', () => {
@@ -514,7 +519,9 @@ test('Phase 2 v0.29.0 cinema ritual: zero-flash Video B handoff, sound inheritan
     f.paint('<h2 id="dialog-title">留低出生時間</h2>', 'career-setup');
     const unloadsBeforeRitual = f.loopEvents.filter(([e]) => e === 'unload').length;
 
-    f.paint('<section id="ritual-stage"><button id="ritual-sound" data-action="ritual-sound-toggle"></button><h2 id="dialog-title">起卦</h2></section>', 'career-ritual');
+    const ritualMeta = f.paint('<section id="ritual-stage"><button id="ritual-sound" data-action="ritual-sound-toggle"></button><h2 id="dialog-title">起卦</h2></section>', 'career-ritual');
+    assert.equal(ritualMeta?.mediaDriven, true, 'cinema ritual paint returns mediaDriven handle for ended/first-frame reveal timing');
+    assert.equal(typeof ritualMeta?.remainingMs, 'function');
     assert.equal(f.loopEvents.filter(([e]) => e === 'unload').length, unloadsBeforeRitual, 'must NOT unload Video B before Video A first frame is decoded');
     const ritualScene = f.scenes.at(-1);
     assert.equal(ritualScene.id, 'ritual');
@@ -527,9 +534,14 @@ test('Phase 2 v0.29.0 cinema ritual: zero-flash Video B handoff, sound inheritan
     assert.equal(f.node('beat-caption').hidden, true, 'zero double subtitles during ritual');
     assert.equal(f.node('beat-caption-text').textContent, '');
 
-    // Once Video A paints first frame -> onState playing -> Video B unloads with 0 flash
+    // Once Video A paints first frame -> onState playing -> Video B unloads with 0 flash and notifies ritual media playing
     f.callbacks().onState({ id: 'ritual', state: 'playing' });
     assert.equal(f.loopEvents.filter(([e]) => e === 'unload').length, unloadsBeforeRitual + 1, 'unloads Video B right after Video A paints first frame');
+    assert.deepEqual(f.ritualMediaEvents, ['playing']);
+
+    // When ritual video finishes full 8.00s -> onComplete ended notifies ziwei to open book cleanly
+    f.callbacks().onComplete({ id: 'ritual', reason: 'ended' });
+    assert.deepEqual(f.ritualMediaEvents, ['playing', 'ended']);
 
     // Browser blocks unmuted ritual -> onAudioFallback updates ritual sound toggle to 聲音：關; click re-enables sound
     f.callbacks().onAudioFallback({ id: 'ritual' });
@@ -577,9 +589,12 @@ test('Phase 2 v0.29.0 cinema ritual: zero-flash Video B handoff, sound inheritan
     assert.equal(f.scenes.at(-1).muted, true, 'ritual inherits pre-muted soundEnabled=false');
     assert.equal(f.node('ritual-sound').textContent, '聲音：關');
     assert.equal(f.node('ritual-sound').getAttribute('aria-pressed'), 'false');
-    // Timeout degrades cleanly by unloading Video B onto static poster without blocking showBook
+    // Timeout degrades cleanly by unloading Video B onto static poster and notifying fallback without blocking showBook
     f.callbacks().onState({ id: 'ritual', state: 'timeout' });
     assert.equal(f.loopEvents.filter(([e]) => e === 'unload').length, unloadsBefore + 1);
+    assert.deepEqual(f.ritualMediaEvents, ['fallback']);
+    f.callbacks().onComplete({ id: 'ritual', reason: 'timeout' });
+    assert.deepEqual(f.ritualMediaEvents, ['fallback', 'fallback']);
     f.deliver({
       chart: { fiveElementsClass: '火六局' },
       input: { year: 1995, month: 8, day: 15, time: '09:30', gender: 'male' },
@@ -594,11 +609,28 @@ test('Phase 2 v0.29.0 cinema ritual: zero-flash Video B handoff, sound inheritan
     f.meet();
     const scenesBefore = f.scenes.length;
     const playsBefore = f.count().plays;
-    f.paint('<section id="ritual-stage"><button id="ritual-sound" data-action="ritual-sound-toggle"></button><h2 id="dialog-title">起卦</h2></section>', 'career-ritual');
+    const meta = f.paint('<section id="ritual-stage"><button id="ritual-sound" data-action="ritual-sound-toggle"></button><h2 id="dialog-title">起卦</h2></section>', 'career-ritual');
+    assert.equal(meta, undefined, 'reduced motion does not attach mediaDriven ritual timer');
     assert.equal(f.scenes.length, scenesBefore, 'reduced motion never sets ritual MP4 scene');
     assert.equal(f.count().plays, playsBefore, 'reduced motion never plays ritual MP4/audio');
     assert.equal(f.loopEvents.filter(([e]) => e === 'preload' || e === 'activate').length, 0);
   }
+});
+
+test('v0.29.1 static 404.html template and build artifact enforce strict CSP, zero external URLs, zero local paths, and manifest inclusion', () => {
+  const tpl = readFileSync(new URL('./404.html', import.meta.url), 'utf8');
+  assert.match(tpl, /data-edition="@@VERSION@@"/);
+  assert.match(tpl, /name="referrer" content="no-referrer"/);
+  assert.match(tpl, /http-equiv="Content-Security-Policy" content="@@POLICY@@"/);
+  assert.match(tpl, /href="\/"/);
+  assert.doesNotMatch(tpl, /https?:\/\/|\/Users\/|\sstyle=|\son[a-z]+=/i);
+
+  const built404 = readFileSync(new URL('../public-preview/404.html', import.meta.url), 'utf8');
+  const manifest = JSON.parse(readFileSync(new URL('../release-manifest.json', import.meta.url), 'utf8'));
+  assert.ok(Object.hasOwn(manifest.files, '404.html'), 'release-manifest.json tracks 404.html');
+  assert.match(built404, new RegExp(`data-edition="${manifest.version.replaceAll('.', '\\.')}"`));
+  assert.match(built404, /default-src 'none'; style-src 'sha256-[A-Za-z0-9+/=]+'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'/);
+  assert.doesNotMatch(built404, /@@[A-Z_]+@@|https?:\/\/|\/Users\/|\sstyle=|\son[a-z]+=/i);
 });
 
 test('Plan A entry preloads seat-push-tea-end.jpg behind playing video, waits on natural end if needed, and seats immediately on skip', async () => {
