@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
@@ -631,6 +632,102 @@ test('v0.29.1 static 404.html template and build artifact enforce strict CSP, ze
   assert.match(built404, new RegExp(`data-edition="${manifest.version.replaceAll('.', '\\.')}"`));
   assert.match(built404, /default-src 'none'; style-src 'sha256-[A-Za-z0-9+/=]+'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'/);
   assert.doesNotMatch(built404, /@@[A-Z_]+@@|https?:\/\/|\/Users\/|\sstyle=|\son[a-z]+=/i);
+});
+
+test('Phase 4 v0.30.0: Take A SHA-256 & version 0.30.0, currentTime CSS sync (0.30s line 2), eager book art preload/decode, single showBook, and NotAllowedError sound toggle sync', async () => {
+  // 1. Version 0.30.0 & byte-identical Take A MP4 SHA-256 across assets/ and public-preview/assets/
+  const EXPECTED_SHA = '0f59146244da2dee58143f38c551c506e5933af78db78fdc04fae1adaec124ca';
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const manifest = JSON.parse(readFileSync(new URL('../release-manifest.json', import.meta.url), 'utf8'));
+  const srcMp4 = readFileSync(new URL('../assets/tea-ritual-spell.mp4', import.meta.url));
+  const pubMp4 = readFileSync(new URL('../public-preview/assets/tea-ritual-spell.mp4', import.meta.url));
+  const pubHtml = readFileSync(new URL('../public-preview/index.html', import.meta.url), 'utf8');
+  assert.equal(pkg.version, '0.30.0');
+  assert.equal(manifest.version, '0.30.0');
+  assert.equal(createHash('sha256').update(srcMp4).digest('hex'), EXPECTED_SHA);
+  assert.equal(createHash('sha256').update(pubMp4).digest('hex'), EXPECTED_SHA);
+  assert.equal(manifest.files['assets/tea-ritual-spell.mp4'], EXPECTED_SHA);
+  assert.ok(pubHtml.includes('assets/tea-ritual-spell.mp4?v=0f5914624'), 'cache-busting query matches Take A SHA-256 prefix');
+
+  // 2. CSS replaces fixed animation-delay with media-driven .is-shown, gives phrase 2 ~0.30s fade-in, pauses on buffering, and removes loading="lazy" on book first-screen art
+  const visitCss = readFileSync(new URL('./visit.css', import.meta.url), 'utf8');
+  const styleCss = readFileSync(new URL('./style.css', import.meta.url), 'utf8');
+  const pageHtml = readFileSync(new URL('./page.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(visitCss, /\.ritual-phrase--1\{animation:ritual-ink-in[^}]*2\.7s/);
+  assert.doesNotMatch(visitCss, /\.ritual-phrase--2\{animation:ritual-ink-in[^}]*4\.1s/);
+  assert.doesNotMatch(visitCss, /\.ritual-phrase--3\{animation:ritual-ink-in[^}]*5\.5s/);
+  assert.doesNotMatch(visitCss, /\.ritual-seal--cinnabar\{animation:ritual-seal-in[^}]*6\.8s/);
+  assert.match(visitCss, /\.ritual-phrase--2\.is-shown\{animation:ritual-ink-in \.3s ease-out both\}/);
+  assert.match(visitCss, /\.ritual-stage\[data-ritual-sync\] \.ritual-seal--cinnabar:not\(\.is-shown\)\{animation:none;opacity:0\}/);
+  assert.match(visitCss, /#scene-video-a,#scene-video-b\{background:#0d1211\}/);
+  assert.match(visitCss, /\.ritual-stage\[data-ritual-paused="true"\][^{]*\{animation-play-state:paused\}/);
+  assert.match(styleCss, /html\{[^}]*background:#0d1211/);
+  assert.match(styleCss, /\.book-panel\{[^}]*#0d1211/);
+  assert.match(styleCss, /\.roll\.is-opening\{animation:book-unveil/);
+  assert.doesNotMatch(pageHtml, /class="comic-panel hero-panel"><img[^>]*loading="lazy"/);
+  assert.doesNotMatch(pageHtml, /src="@@BOOK_ART@@"[^>]*loading="lazy"/);
+
+  // 3. reader.mjs preloads & decodes book art during ritual, forwards waiting/progress, syncs NotAllowedError sound toggle & one-tap unmute, and guards single showBook
+  const preloadedUrls = [];
+  let decodedBookDom = 0;
+  class FakeImage {
+    complete = false;
+    naturalWidth = 0;
+    listeners = {};
+    addEventListener(k, fn) { this.listeners[k] = fn; }
+    set src(v) { this._src = v; preloadedUrls.push(v); this.complete = true; this.naturalWidth = 501; this.listeners.load?.(); }
+    get src() { return this._src || ''; }
+    decode() { return Promise.resolve(); }
+  }
+  const f = visit();
+  // Wire book art images onto #top so preloadBookArt() finds them
+  const heroImg = { getAttribute: () => 'assets/desk-same-room-v2.jpg', complete: true, naturalWidth: 1080, decode: () => { decodedBookDom++; return Promise.resolve(); } };
+  const bookImg = { getAttribute: () => 'assets/book-seat.png', complete: true, naturalWidth: 501, decode: () => { decodedBookDom++; return Promise.resolve(); } };
+  f.node('top').querySelectorAll = sel => sel.includes('book-panel') ? [heroImg, bookImg] : [];
+  f.node('top').classList = { set: new Set(), add(c) { this.set.add(c); }, remove(c) { this.set.delete(c); } };
+
+  f.meet();
+  f.loopCallbacks().onVisible();
+  const ritualEvents = [];
+  const origHandler = f.ritualMediaEvents;
+  assert.ok(Array.isArray(origHandler));
+  // Enter cinema ritual: frameProgress=true and book art decoded
+  f.paint('<section id="ritual-stage"><button id="ritual-sound" data-action="ritual-sound-toggle"></button><h2 id="dialog-title">起卦</h2></section>', 'career-ritual');
+  assert.equal(f.scenes.at(-1).frameProgress, true, 'ritual enables frameProgress for rVFC/rAF currentTime tracking');
+  assert.equal(decodedBookDom, 2, 'preloads & decodes hero and book-seat images during ritual');
+
+  // Waiting & progress forward cleanly to ziwei ritual handler
+  f.callbacks().onState({ id: 'ritual', state: 'playing' });
+  f.callbacks().onState({ id: 'ritual', state: 'loading' });
+  f.callbacks().onProgress({ id: 'ritual', currentTime: 4.10, duration: 8.0 });
+  assert.deepEqual(f.ritualMediaEvents.slice(-3), ['playing', 'waiting', 'progress']);
+
+  // NotAllowedError audio fallback -> button accurately shows 聲音：關 (aria-pressed="false"); one tap unmutes & resumes if paused
+  f.callbacks().onAudioFallback({ id: 'ritual' });
+  assert.equal(f.node('ritual-sound').textContent, '聲音：關');
+  assert.equal(f.node('ritual-sound').getAttribute('aria-pressed'), 'false');
+  f.node('scene-video-a').paused = true;
+  f.node('scene-video-a').ended = false;
+  const playsBeforeUnmute = f.count().plays;
+  f.clickRitualSound();
+  assert.equal(f.node('ritual-sound').textContent, '聲音：開');
+  assert.equal(f.node('ritual-sound').getAttribute('aria-pressed'), 'true');
+  assert.equal(f.mutedCalls.at(-1), false);
+  assert.equal(f.count().plays, playsBeforeUnmute + 1, 'one-tap unmute resumes paused ritual video in same gesture');
+
+  // Duplicate showBook call is strictly ignored (single-fire guard)
+  const sampleReading = {
+    chart: { fiveElementsClass: '水二局' },
+    input: { year: 1995, month: 8, day: 15, time: '09:30', gender: 'male' },
+    alias: '阿澄', question: '', subject: '家庭', reply: '同盤', offer: true
+  };
+  f.deliver(sampleReading);
+  const trackedAfterFirst = f.observed.filter(([k]) => k === 'chart_generated').length;
+  f.deliver(sampleReading);
+  assert.equal(f.observed.filter(([k]) => k === 'chart_generated').length, trackedAfterFirst, 'showBook fires strictly once');
+  assert.equal(f.node('top').classList.set.has('is-opening'), true, 'applies smooth unveil transition on open');
+  assert.ok(FakeImage);
+  assert.deepEqual(preloadedUrls, []);
 });
 
 test('Plan A entry preloads seat-push-tea-end.jpg behind playing video, waits on natural end if needed, and seats immediately on skip', async () => {

@@ -91,6 +91,7 @@
 .art-video,.art-video--primary{z-index:2;pointer-events:none}
 .art-video--loop{z-index:3;pointer-events:none;opacity:0}
 .art-video--loop.is-visible{opacity:1}
+#scene-video-a,#scene-video-b{background:#0d1211}
 .art-hold{z-index:4;pointer-events:none;opacity:1;transition:opacity .3s ease-out}
 .art-hold.is-skip-fade{transition:opacity .22s ease-out}
 .art-hold.is-fading{opacity:0}
@@ -423,13 +424,13 @@
 }
 .ritual-lead{
   margin:0;text-align:center;font:500 13px/1.5 var(--min);letter-spacing:.1em;
-  color:#e2c68c;text-shadow:0 1px 8px rgba(0,0,0,.9);
+  color:#e2c68c;text-shadow:0 1px 8px rgba(0,0,0,.9);overflow-wrap:anywhere;
 }
 .ritual-phrases{
   list-style:none;margin:0;padding:0;display:grid;gap:8px;
 }
 .ritual-phrase{
-  display:flex;align-items:center;gap:9px;
+  display:flex;align-items:center;gap:9px;min-width:0;
   padding:7px 11px;border-radius:4px;
   border-left:2px solid rgba(214,178,100,.52);
   background:rgba(13,18,17,.58);
@@ -441,6 +442,7 @@
   color:#fdf1e4;font:700 11px/1.2 var(--min);letter-spacing:.08em;
 }
 .ritual-text{
+  min-width:0;overflow-wrap:anywhere;
   font:500 clamp(14px,3.8vw,16px)/1.45 var(--min);letter-spacing:.04em;
   color:#f7ebd2;text-shadow:0 1px 6px rgba(0,0,0,.9);
 }
@@ -450,13 +452,23 @@
   padding:4px 14px;border-radius:2px;letter-spacing:.2em;transform:none;
   box-shadow:0 4px 16px rgba(0,0,0,.55);
 }
+.ritual-stage[data-ritual-sync] .ritual-phrase,
+.ritual-stage[data-ritual-sync] .ritual-seal--cinnabar{
+  opacity:0;visibility:hidden;
+}
+.ritual-stage[data-ritual-sync] .ritual-seal--cinnabar:not(.is-shown){animation:none;opacity:0}
+.ritual-stage[data-ritual-sync] .ritual-phrase.is-shown,
+.ritual-stage[data-ritual-sync] .ritual-seal--cinnabar.is-shown{
+  opacity:1;visibility:visible;
+}
 @media(prefers-reduced-motion:no-preference){
   .ritual-skip{animation:ritual-fade-in .45s 1.8s ease-out both}
-  .ritual-lead{animation:ritual-lead-flow 2.5s .25s ease-out both}
-  .ritual-phrase--1{animation:ritual-ink-in .65s 2.7s ease-out both}
-  .ritual-phrase--2{animation:ritual-ink-in .65s 4.1s ease-out both}
-  .ritual-phrase--3{animation:ritual-ink-in .65s 5.5s ease-out both}
-  .ritual-seal--cinnabar{animation:ritual-seal-in .45s 6.8s cubic-bezier(.2,.8,.3,1) both}
+  .ritual-stage[data-ritual-sync="media"]:not([data-ritual-ready="true"]) .ritual-lead{opacity:0}
+  .ritual-stage[data-ritual-ready="true"] .ritual-lead{animation:ritual-lead-flow 2.5s .15s ease-out both}
+  .ritual-phrase.is-shown{animation:ritual-ink-in .45s ease-out both}
+  .ritual-phrase--2.is-shown{animation:ritual-ink-in .3s ease-out both}
+  .ritual-seal--cinnabar.is-shown{animation:ritual-seal-in .45s cubic-bezier(.2,.8,.3,1) both}
+  .ritual-stage[data-ritual-paused="true"] :is(.ritual-lead,.ritual-phrase,.ritual-seal--cinnabar){animation-play-state:paused}
   @keyframes ritual-fade-in{from{opacity:0}to{opacity:1}}
   @keyframes ritual-lead-flow{0%{opacity:0;transform:translateY(4px)}18%{opacity:1;transform:none}82%{opacity:1}100%{opacity:.55}}
   @keyframes ritual-ink-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -552,6 +564,7 @@
 @media(prefers-reduced-motion:reduce){
   #threshold[data-stage="threshold"] .art-frame::before{animation:none!important;display:none!important}
   .luopan-spin,.ritual-skip,.ritual-lead,.ritual-phrase,.ritual-seal--cinnabar{animation:none!important}
+  .ritual-stage[data-ritual-sync] :is(.ritual-lead,.ritual-phrase,.ritual-seal--cinnabar){opacity:1!important;visibility:visible!important;transform:none!important}
   .threshold-brand,.threshold-controls,.sound-toggle,.skip-entry,.ritual-sound,.ritual-skip,.knock,.beat-caption,.beat-caption-text,.art-frame,.art-hold,.btn-luopan,.comic-bubble,.rpg-pill,.rpg-choice-btn,.rpg-cta,.step-copy{transition:none!important;animation:none!important}
   .btn-luopan::after{display:none!important}
   .btn-luopan:not(:disabled):is(:hover,:active){transform:none}

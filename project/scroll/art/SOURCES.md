@@ -1,3 +1,15 @@
+# 0.30.0｜Phase 4 開盤 Take A 影片整合、video.currentTime 聲畫同步與開卷轉場優化
+
+維持 Phase 1（`v0.28.2`）入場片／入座循環片零回歸及命盤計算、文案、方案不變，完成四項升級：① 零轉碼原檔置換已批准 Take A 開盤影片 `assets/tea-ritual-spell.mp4`（來源 `v030-ritual-audio-fix/phase3-take-A-v1/Xuan-Jiuye-Take-A-8s.mp4`，`720×1280`、`24fps`、精準 `8.000s`、192 格、H.264 High `yuv420p`、`+faststart`、`1,458,642 B`／`1.39 MiB`；音軌 `48000 Hz` 立體聲 AAC `192 kbps`，延續原玄香港粵語男聲配音與茶室分軌混音，0 硬字幕）；② 取代純 CSS `animation-delay`，改由 `video.currentTime`（優先 `requestVideoFrameCallback`，配 `requestAnimationFrame`／`timeupdate` 相容回退）精準驅動三條命盤簽與開卷印章（`2.70s` 命格、`4.10s` 關口約 `0.30s` 淡入對齊 `4.48s`「喺度。」、`5.50s` 九爺、`6.80s` 印章），首幀上屏前嚴格隱藏、緩衝暫停並按實際片內時間續接、重入徹底重設，保留 `prefers-reduced-motion: reduce` 與降級流程；③ 移除命書首屏必要圖片 `loading="lazy"`，於開盤播放期間非阻塞預載並執行 `img.decode()`，加入 `#0d1211` 收暗背景延續與深色佔位，確保 `ended` 單次開卷零閃白；④ 強化 `NotAllowedError` 靜音回退時聲音掣真實狀態同步與一撳開聲，並確認長化名與手機安全區不爆版。
+
+| 檔案 | 對應階段與來源說明 | 尺寸／時長 | 檔案體積 | SHA-256（前 16 碼） |
+| --- | --- | --- | --- | --- |
+| `assets/tea-ritual-spell.mp4` | Phase 4 Take A 開盤特效＋原玄香港粵語配音與茶室混音（來源 `v030-ritual-audio-fix/phase3-take-A-v1/Xuan-Jiuye-Take-A-8s.mp4`，零轉碼直入，`24fps`、192 格、H.264 High `yuv420p`＋`48kHz` 立體聲 AAC `192 kbps`、`+faststart`、0 硬字幕） | 720 × 1280 ／ 8.00s | 1,458,642 bytes（1.39 MiB） | `0f59146244da2dee` |
+| `assets/seat-watching-loop.mp4` | 沿用 `v0.28.2` Phase 1 遮罩精修柔和薄茶煙無縫循環片（原檔不變） | 720 × 1280 ／ 8.00s | 899,654 bytes（0.86 MiB） | `fc1cc1529885f1a8` |
+| `assets/entry-push-tea.mp4` | 沿用 `v0.27.1` 高清 29.92 秒雨夜石級開場片（原檔不變） | 720 × 1280 ／ 29.92s | 10,447,462 bytes（9.96 MiB） | `b1aea4e0392bbb27` |
+| `assets/seat-push-tea-end.jpg` | 沿用 `v0.27.1` 末格入座定鏡靜圖與減少動態／冷網托底圖（原檔不變） | 720 × 1280 | 117,869 bytes（115.1 KB） | `481442b975664083` |
+| `assets/cover-tea-fan-loop.mp4` | 沿用 `v0.26.8` 30.00 秒 R2 高清銳化 1080p 動態封面片（原檔不變） | 1080 × 1920 ／ 30.00s | 8,884,413 bytes（8.47 MiB） | `e9b00ddd564f7994` |
+
 # 0.29.1｜Phase 2 收尾修復：v2 潔淨起盤母帶、首格對齊 8s 開卷計時、320×568 簽條微調與真 404 頁
 
 維持 Phase 1（`v0.28.2`）與 `v0.29.0` 雙影片固定舞台零回歸，完成四項收尾修復：① 置換 v2 潔淨版中式魔法起盤母帶 `assets/tea-ritual-spell.mp4`（來源 `v028-continuity-plan/assets/tea-ritual-spell.mp4`，Google Flow Omni 1.2 Flash 首尾定格生成＋FFmpeg 母帶封裝；`720×1280`、`24fps`、精準 `8.000s`、192 格、H.264 High `yuv420p`、`+faststart`、`1,395,368 B`／`1.33 MiB`；音軌 `48000 Hz` 立體聲 AAC `128 kbps`、`-16.2 LUFS`、True Peak `-1.7 dBTP`、無損保留已過審版 A 粵語配音＋法術音效；第 0 格對齊 `seat-watching-loop.mp4` SSIM `0.9802`、尾 `0.50s` 平滑收暗至 `#0d1211`；100% 素面黑金摺扇無字、古銅渾天儀零過曝、0 硬字幕）；② 於 `ziwei.js` 及 `scroll/reader.mjs` 將起盤自動開卷對齊影片播畢 `ended`（並由首格上屏／`playing` 起計滿 `8.05s` 兜底，保留 `9.5s` 逾時與異常降級），確保冷／暖網均完整播足 `8.00s`、絕不截斷尾句與收暗，略過及開卷仍 `0ms` 清音；③ 於 `scroll/visit.css` `@media(max-height:600px)` 收緊 `.ritual-bottom` 內距與簽條行距，確保 `320×568` 下 `.ritual-lead` 完全落於漸層框內；④ 於建置輸出加入純靜態 `public-preview/404.html`（嚴格 CSP、零外鏈、零本機路徑，納入 `release-manifest.json`），令未存在路徑真正回傳 HTTP `404`。

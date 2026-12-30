@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { RPG_DIALOGUE, getRpgTopic, getRpgSituation, getRpgFollowUp } from './rpg-dialogue.mjs';
 import { attachZiwei } from '../ziwei.js';
@@ -46,7 +46,10 @@ function rpgFixture() {
 }
 
 test('RPG_DIALOGUE preserves all 5 real topics x 3 situations x 3 followUps and sets Plan A watched/fallback intro prompts', () => {
-  const spec = JSON.parse(readFileSync(new URL('../../../v024-comic-rpg/comic-rpg-dialogue-spec.json', import.meta.url), 'utf8'));
+  const specUrl = ['../../../v024-comic-rpg/comic-rpg-dialogue-spec.json', '../../../../v024-comic-rpg/comic-rpg-dialogue-spec.json']
+    .map(rel => new URL(rel, import.meta.url))
+    .find(url => existsSync(url));
+  const spec = JSON.parse(readFileSync(specUrl, 'utf8'));
   assert.equal(RPG_DIALOGUE.version, '0.27.0-plan-a-rpg-spec');
   assert.equal(RPG_DIALOGUE.intro.watched.jiuye.text, '唔使諗咁多，揀一樣先。');
   assert.equal(RPG_DIALOGUE.intro.fallback.xuan.text, '最近有咩事，令你最放唔低？');

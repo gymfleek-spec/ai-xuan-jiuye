@@ -948,6 +948,104 @@ test('Phase 2 v0.29.0: waitForFirstFrame delays playing state until rVFC/double-
   }
 });
 
+test('Phase 4 v0.30.0: frameProgress tracks video.currentTime via rVFC/rAF, pauses on waiting, resumes accurately, and cleans up on unload/destroy', async () => {
+  // 1. rVFC primary path: emits currentTime/mediaTime after first frame, stops on waiting, resumes on playing, cleans up on unload
+  {
+    const { video, document, states, player } = fixture(false, false);
+    const progress = [];
+    const trackedPlayer = attachSceneSequence(video, { tagName: 'IMG', ownerDocument: document, src: '' }, {
+      onState: s => states.push(s),
+      onComplete() {},
+      onProgress: p => progress.push(p)
+    });
+    let rvfcId = 0;
+    const rvfcQueue = new Map();
+    video.requestVideoFrameCallback = fn => { const id = ++rvfcId; rvfcQueue.set(id, fn); return id; };
+    video.cancelVideoFrameCallback = id => { rvfcQueue.delete(id); };
+    const flushNextFrame = (mediaTime) => {
+      const [id, fn] = [...rvfcQueue.entries()][0] || [];
+      assert.ok(fn, 'expected scheduled rVFC');
+      rvfcQueue.delete(id);
+      video.currentTime = mediaTime;
+      fn(0, { mediaTime });
+    };
+
+    trackedPlayer.setScene({
+      id: 'ritual',
+      src: 'tea-ritual-spell.mp4',
+      poster: 'seat-push-tea-end.jpg',
+      loop: false,
+      waitForFirstFrame: true,
+      frameProgress: true,
+      muted: false,
+      allowMutedFallback: true
+    });
+    await trackedPlayer.play();
+    assert.equal(progress.length, 0, 'no progress before first frame');
+    // First rVFC reveals first frame -> playing -> arms progress rVFC
+    flushNextFrame(0.04);
+    assert.equal(states.at(-1).state, 'playing');
+    flushNextFrame(2.70);
+    assert.equal(progress.at(-1).currentTime, 2.70);
+    flushNextFrame(4.10);
+    assert.equal(progress.at(-1).currentTime, 4.10);
+
+    // Waiting cancels rVFC progress tracking until playing resumes
+    video.fire('waiting');
+    assert.equal(states.at(-1).state, 'loading');
+    assert.equal(rvfcQueue.size, 0, 'waiting cancels active rVFC progress callback');
+    video.currentTime = 5.50;
+    video.fire('playing');
+    assert.equal(states.at(-1).state, 'playing');
+    assert.equal(progress.at(-1).currentTime, 5.50);
+    assert.equal(rvfcQueue.size, 1, 'playing re-arms rVFC progress callback');
+
+    trackedPlayer.unload();
+    assert.equal(rvfcQueue.size, 0, 'unload cancels rVFC progress callback cleanly');
+    trackedPlayer.destroy();
+    player.destroy();
+  }
+
+  // 2. rAF fallback path when requestVideoFrameCallback is absent
+  {
+    const { video, document } = fixture(false, false);
+    const rafQueue = new Map();
+    let rafId = 0;
+    video.requestVideoFrameCallback = undefined;
+    document.defaultView.requestAnimationFrame = fn => { const id = ++rafId; rafQueue.set(id, fn); return id; };
+    document.defaultView.cancelAnimationFrame = id => { rafQueue.delete(id); };
+    const progress = [];
+    const trackedPlayer = attachSceneSequence(video, { tagName: 'IMG', ownerDocument: document, src: '' }, {
+      onState() {},
+      onComplete() {},
+      onProgress: p => progress.push(p)
+    });
+    trackedPlayer.setScene({
+      id: 'ritual',
+      src: 'tea-ritual-spell.mp4',
+      poster: 'seat-push-tea-end.jpg',
+      loop: false,
+      waitForFirstFrame: true,
+      frameProgress: true,
+      muted: true
+    });
+    await trackedPlayer.play();
+    const runRaf = () => {
+      const [id, fn] = [...rafQueue.entries()][0] || [];
+      assert.ok(fn, 'expected scheduled rAF');
+      rafQueue.delete(id);
+      fn(16);
+    };
+    runRaf(); // double-rAF #1
+    runRaf(); // double-rAF #2 -> playing -> schedules progress rAF
+    video.currentTime = 6.80;
+    runRaf();
+    assert.equal(progress.at(-1).currentTime, 6.80);
+    trackedPlayer.destroy();
+    assert.equal(rafQueue.size, 0, 'destroy cancels fallback rAF cleanly');
+  }
+});
+
 test('source boundary: no form, chart, router, storage, polling, DOM creation or data/blob URLs', () => {
   const source = readFileSync(new URL('./motion.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /calculateZiwei|\.submit\s*\(|\.click\s*\(|innerHTML|setInterval|localStorage|sessionStorage|indexedDB|fetch\s*\(|XMLHttpRequest|sendBeacon|history\.|location\s*[.=]/);

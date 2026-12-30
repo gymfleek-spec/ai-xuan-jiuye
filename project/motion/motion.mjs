@@ -82,7 +82,42 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
   let loadingTimer, stallTimer, maxDurationTimer;
 
   const HOLD_FADE_MS = 300;
-  let cancelFrame = null, cancelFade = null;
+  let cancelFrame = null, cancelFade = null, cancelProgress = null;
+  function stopProgressTrack() {
+    cancelProgress?.(); cancelProgress = null;
+  }
+  function startProgressTrack(current, generation) {
+    stopProgressTrack();
+    if (disposed || !current || !current.frameProgress || current.loop || typeof onProgress !== 'function' || !wanted || document.hidden || reduced.matches) return;
+    const step = (_now, meta) => {
+      cancelProgress = null;
+      if (disposed || scene !== current || epoch !== generation || !wanted || state !== 'playing' || !hasFrame || video.paused || video.ended || document.hidden || reduced.matches) return;
+      const t = Number.isFinite(meta?.mediaTime) ? meta.mediaTime : video.currentTime;
+      if (Number.isFinite(t)) {
+        if (t !== lastMediaTime) {
+          lastMediaTime = t;
+          current.stalled = false;
+          armStallTimer(current, generation);
+        }
+        onProgress({ id: current.id, currentTime: t, duration: video.duration });
+      }
+      schedule();
+    };
+    const schedule = () => {
+      if (disposed || scene !== current || epoch !== generation || !wanted || state !== 'playing' || !hasFrame || video.paused || video.ended || document.hidden || reduced.matches) return;
+      if (typeof video.requestVideoFrameCallback === 'function') {
+        const id = video.requestVideoFrameCallback(step);
+        cancelProgress = () => video.cancelVideoFrameCallback?.(id);
+      } else {
+        const view = document.defaultView;
+        if (typeof view?.requestAnimationFrame === 'function') {
+          const id = view.requestAnimationFrame(now => step(now, null));
+          cancelProgress = () => view.cancelAnimationFrame?.(id);
+        }
+      }
+    };
+    schedule();
+  }
   function clearTimers() {
     clearTimeout(loadingTimer); loadingTimer = undefined;
     clearTimeout(stallTimer); stallTimer = undefined;
@@ -222,6 +257,7 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
     clearTimeout(loadingTimer); loadingTimer = undefined;
     state = next;
     if (state === 'loading' && (!scene.loop || holding)) {
+      stopProgressTrack();
       const current = scene, generation = epoch;
       const ms = !hasFrame && current.firstFrameTimeoutMs ? current.firstFrameTimeoutMs : (hasFrame && current.stallTimeoutMs ? current.stallTimeoutMs : 12000);
       loadingTimer = setTimeout(() => {
@@ -233,13 +269,16 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
       lastMediaTime = Number.isFinite(video.currentTime) ? video.currentTime : 0;
       armStallTimer(scene, epoch);
       armMaxDurationTimer(scene, epoch);
-    } else if (['paused', 'held', 'ended', 'skipped', 'timeout', 'error', 'blocked', 'reduced'].includes(state)) {
-      clearTimers();
+      startProgressTrack(scene, epoch);
+    } else if (['loading', 'paused', 'held', 'ended', 'skipped', 'timeout', 'error', 'blocked', 'reduced'].includes(state)) {
+      stopProgressTrack();
+      if (state !== 'loading') clearTimers();
     }
     onState({ id: scene.id, state: next });
   }
   function unload(keepFrame = false) {
     cancelFrame?.(); cancelFrame = null;
+    stopProgressTrack();
     if (!keepFrame) clearHold();
     clearTimers();
     ++epoch; ++request;
@@ -258,6 +297,7 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
   }
   function stop(next = 'paused') {
     cancelFrame?.(); cancelFrame = null;
+    stopProgressTrack();
     clearTimers();
     if (reduced.matches) unload();
     else {
@@ -275,6 +315,7 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
     if (disposed || !scene || scene.completion) return false;
     const current = scene;
     current.completion = reason;
+    stopProgressTrack();
     clearTimers();
     ++request;
     wanted = false;
@@ -369,6 +410,7 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
     keepHold = false,
     holdFade = true,
     waitForFirstFrame = false,
+    frameProgress = false,
     beats = null,
     playbackRate = 1,
     muted = true,
@@ -396,6 +438,7 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
       loop,
       holdFade: Boolean(holdFade),
       waitForFirstFrame: Boolean(waitForFirstFrame),
+      frameProgress: Boolean(frameProgress),
       beats,
       playbackRate,
       muted,
@@ -487,6 +530,10 @@ export function attachSceneSequence(video, poster, { onState, onComplete, onBeat
       return false;
     }
     if (reduced.matches || document.hidden) { stop(); return false; }
+    if (!current.muted && video.muted && current.allowMutedFallback) {
+      current.muted = true;
+      onAudioFallback?.({ id: current.id });
+    }
     syncBeat(video.currentTime);
     emit('playing');
     return !disposed && scene === current && ticket === request && wanted;

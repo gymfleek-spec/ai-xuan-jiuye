@@ -950,3 +950,67 @@ test('integrated tea room: v0.29.1 media-driven ritual aligns reveal to ended / 
     } finally { f.restore(); }
   }
 });
+
+test('integrated tea room: v0.30.0 ritual cues are driven by video.currentTime (2.70/4.10/5.50/6.80s), hidden before first frame, pause on waiting, reset on re-entry, and open book strictly once', () => {
+  const received = [];
+  const f = fixture(false, v => received.push(v), (_html, stage) => stage === 'career-ritual' ? { mediaDriven: true, remainingMs: () => 0 } : undefined);
+  try {
+    f.start('官祿'); f.alias('阿澄'); f.born('1995-08-15', '09:30', 'male'); f.ask('點樣同上司傾升職？');
+    const stage = f.nodes['ritual-stage'];
+    const p1 = f.nodes['ritual-phrase-1'];
+    const p2 = f.nodes['ritual-phrase-2'];
+    const p3 = f.nodes['ritual-phrase-3'];
+    const seal = f.nodes['ritual-seal'];
+    const revealed = el => el.attrs['data-revealed'];
+
+    // Before first frame paints, all cues stay strictly hidden even if stray progress fires
+    assert.equal(revealed(p1), 'false');
+    assert.equal(revealed(p2), 'false');
+    assert.equal(revealed(p3), 'false');
+    assert.equal(revealed(seal), 'false');
+    f.open.onRitualMedia('progress', 3.2);
+    assert.equal(revealed(p1), 'false', 'must not reveal before first frame playing');
+
+    // First frame arrives -> stage ready, cues still hidden until exact timestamps
+    f.open.onRitualMedia('playing', 0.04);
+    assert.equal(stage.attrs['data-ritual-ready'], 'true');
+    f.open.onRitualMedia('progress', 2.69);
+    assert.equal(revealed(p1), 'false');
+    f.open.onRitualMedia('progress', 2.70);
+    assert.equal(revealed(p1), 'true');
+    assert.equal(revealed(p2), 'false');
+
+    // Buffering (waiting) marks paused and holds subsequent cues; resuming at 4.10s reveals cue 2
+    f.open.onRitualMedia('waiting', 3.50);
+    assert.equal(stage.attrs['data-ritual-paused'], 'true');
+    assert.equal(revealed(p2), 'false');
+    f.open.onRitualMedia('playing', 4.10);
+    assert.equal(stage.attrs['data-ritual-paused'], undefined);
+    assert.equal(revealed(p2), 'true');
+    assert.equal(revealed(p3), 'false');
+
+    // Cue 3 at 5.50s and seal at 6.80s
+    f.open.onRitualMedia('progress', 5.49);
+    assert.equal(revealed(p3), 'false');
+    f.open.onRitualMedia('progress', 5.50);
+    assert.equal(revealed(p3), 'true');
+    assert.equal(revealed(seal), 'false');
+    f.open.onRitualMedia('progress', 6.80);
+    assert.equal(revealed(seal), 'true');
+
+    // Ended opens book strictly once; subsequent skip/ended cannot fire again
+    f.open.onRitualMedia('ended');
+    assert.equal(received.length, 1);
+    f.click('skip-ritual');
+    f.open.onRitualMedia('ended');
+    assert.equal(received.length, 1);
+
+    // Re-entering ritual resets every cue cleanly back to hidden
+    f.close();
+    f.start('夫妻'); f.alias('小晴'); f.born('2000-08-16', '03:30', 'female'); f.ask('');
+    assert.equal(f.nodes['ritual-phrase-1'].attrs['data-revealed'], 'false');
+    assert.equal(f.nodes['ritual-phrase-2'].attrs['data-revealed'], 'false');
+    assert.equal(f.nodes['ritual-phrase-3'].attrs['data-revealed'], 'false');
+    assert.equal(f.nodes['ritual-seal'].attrs['data-revealed'], 'false');
+  } finally { f.restore(); }
+});

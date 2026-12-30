@@ -63,6 +63,17 @@ function preloadPoster(src) {
   return ready;
 }
 
+function preloadBookArt() {
+  if (!report || typeof report.querySelectorAll !== 'function') return;
+  const imgs = report.querySelectorAll('.hero-panel img, #book .book-panel img');
+  for (const img of imgs) {
+    const src = img?.getAttribute?.('src') || img?.src;
+    if (!src) continue;
+    void preloadPoster(src);
+    if (img.complete && img.naturalWidth > 0) void decodeImage(img);
+  }
+}
+
 function stageSeatPosterBehindVideo(token) {
   const seatSrc = stage.dataset.seatPoster;
   if (!seatSrc || typeof poster.complete !== 'boolean') return;
@@ -175,6 +186,7 @@ function paintStep(html, step) {
     handoffMode = '';
     ritualAudioMutedByBrowser = false;
     syncRitualSoundToggle();
+    preloadBookArt();
     poster.alt = TEAROOM_RITUAL_ANNOUNCE;
     if (sceneLive) sceneLive.textContent = TEAROOM_RITUAL_ANNOUNCE;
     const started = player.setScene({
@@ -184,6 +196,7 @@ function paintStep(html, step) {
       loop: false,
       preserveFrame: false,
       waitForFirstFrame: true,
+      frameProgress: true,
       muted: !soundEnabled,
       allowMutedFallback: true,
       firstFrameTimeoutMs: TEAROOM_RITUAL_FIRST_FRAME_TIMEOUT_MS,
@@ -207,6 +220,7 @@ function paintStep(html, step) {
     handoffMode = '';
     ritualAudioMutedByBrowser = false;
     syncRitualSoundToggle();
+    preloadBookArt();
     seatLoop?.unload();
     player.setMuted(true);
     player.pause();
@@ -215,6 +229,7 @@ function paintStep(html, step) {
 }
 
 function showBook(reading) {
+  if (phase === 'reading') return;
   const { chart, input, alias, question, subject, reply, offer } = guardGrowthOffer(reading);
   results.show({ chart, alias, subject, offer, reply });
   byId('edition-label').textContent = '本次命盤　／　' + alias;
@@ -234,6 +249,8 @@ function showBook(reading) {
   dialog.close();
   threshold.hidden = true;
   content.replaceChildren();
+  if (!reducedMotion?.matches) report.classList?.add('is-opening');
+  else report.classList?.remove('is-opening');
   report.hidden = false;
   window.scrollTo(0, 0);
   byId('cover-title').focus({ preventScroll: true });
@@ -249,6 +266,7 @@ content.addEventListener('click', event => {
       soundEnabled = true;
       ritualAudioMutedByBrowser = false;
       player.setMuted(false);
+      if (video.paused && !video.ended && !reducedMotion?.matches && !document.hidden) void player.play();
     } else {
       soundEnabled = !soundEnabled;
       ritualAudioMutedByBrowser = false;
@@ -398,7 +416,9 @@ const player = attachSceneSequence(video, poster, {
     if (id === 'ritual' && phase === 'consult' && dialog.dataset.phase === 'career-ritual') {
       if (state === 'playing') {
         seatLoop?.unload();
-        ask.onRitualMedia?.('playing');
+        ask.onRitualMedia?.('playing', video.currentTime);
+      } else if (state === 'loading') {
+        ask.onRitualMedia?.('waiting', video.currentTime);
       } else if (['error', 'blocked', 'timeout', 'reduced'].includes(state)) {
         seatLoop?.unload();
         ask.onRitualMedia?.('fallback');
@@ -406,6 +426,10 @@ const player = attachSceneSequence(video, poster, {
     }
   },
   onProgress({ id, currentTime }) {
+    if (id === 'ritual' && phase === 'consult' && dialog.dataset.phase === 'career-ritual') {
+      ask.onRitualMedia?.('progress', currentTime);
+      return;
+    }
     if (id !== 'entry' || phase !== 'entering' || seatLoopPreloaded || reducedMotion?.matches) return;
     if (currentTime >= TEAROOM_SEAT_LOOP_PRELOAD_AT_S && stage.dataset.seatLoopVideo) {
       seatLoopPreloaded = true;
@@ -460,6 +484,7 @@ function home(animate = true) {
   media.removeAttribute('data-consult-phase');
   media.removeAttribute('data-ritual');
   delete threshold.dataset.phase;
+  report.classList?.remove('is-opening');
   report.hidden = true;
   if (wasReading) {
     results.clear();
