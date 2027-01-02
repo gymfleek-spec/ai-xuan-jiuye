@@ -634,16 +634,16 @@ test('v0.29.1 static 404.html template and build artifact enforce strict CSP, ze
   assert.doesNotMatch(built404, /@@[A-Z_]+@@|https?:\/\/|\/Users\/|\sstyle=|\son[a-z]+=/i);
 });
 
-test('Phase 4 v0.30.0: Take A SHA-256 & version 0.30.0, currentTime CSS sync (0.30s line 2), eager book art preload/decode, single showBook, and NotAllowedError sound toggle sync', async () => {
-  // 1. Version 0.30.0 & byte-identical Take A MP4 SHA-256 across assets/ and public-preview/assets/
+test('Phase 4 v0.31.2: Take A SHA-256 & version 0.31.2, currentTime CSS sync (0.30s line 2), eager book art preload/decode, single showBook, and NotAllowedError sound toggle sync', async () => {
+  // 1. Version 0.31.2 & byte-identical Take A MP4 SHA-256 across assets/ and public-preview/assets/
   const EXPECTED_SHA = '0f59146244da2dee58143f38c551c506e5933af78db78fdc04fae1adaec124ca';
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   const manifest = JSON.parse(readFileSync(new URL('../release-manifest.json', import.meta.url), 'utf8'));
   const srcMp4 = readFileSync(new URL('../assets/tea-ritual-spell.mp4', import.meta.url));
   const pubMp4 = readFileSync(new URL('../public-preview/assets/tea-ritual-spell.mp4', import.meta.url));
   const pubHtml = readFileSync(new URL('../public-preview/index.html', import.meta.url), 'utf8');
-  assert.equal(pkg.version, '0.30.0');
-  assert.equal(manifest.version, '0.30.0');
+  assert.equal(pkg.version, '0.31.2');
+  assert.equal(manifest.version, '0.31.2');
   assert.equal(createHash('sha256').update(srcMp4).digest('hex'), EXPECTED_SHA);
   assert.equal(createHash('sha256').update(pubMp4).digest('hex'), EXPECTED_SHA);
   assert.equal(manifest.files['assets/tea-ritual-spell.mp4'], EXPECTED_SHA);
@@ -890,4 +890,19 @@ test('Plan A entry preloads seat-push-tea-end.jpg behind playing video, waits on
   loopCallbacks.onVisible();
   assert.equal(scenes.at(-1).poster, 'assets/seat-push-tea-end.jpg');
   assert.deepEqual(askCalls.at(-1), { skipIntro: false, introMode: 'watched' });
+});
+
+test('brand: distinct gradients, accessible marks and embedded tab icon',()=>{
+  const icon=encodeURIComponent(readFileSync(new URL('../assets/favicon.svg',import.meta.url),'utf8').trim());
+  for(const [file,slots] of [['public-preview/index.html',['cover','result']],['index.html',['cover','result']],['public-preview/404.html',['error']]]){
+    const html=readFileSync(new URL('../'+file,import.meta.url),'utf8');
+    if(file.endsWith("404.html")) assert.ok(!html.includes('rel="icon"')); // default-src none blocks all image requests
+    else
+    assert.ok(html.includes('href="data:image/svg+xml,'+icon+'"'));
+    assert.equal(html.match(/<svg class="brand-mark"[^>]*aria-hidden="true" focusable="false"/g)?.length,slots.length);
+    for(const slot of slots){
+      assert.equal(html.split('id="xj-gold-'+slot+'"').length,2);
+      assert.ok(html.includes('url(#xj-gold-'+slot+')'));
+    }
+  }
 });

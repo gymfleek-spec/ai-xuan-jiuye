@@ -571,3 +571,13 @@
 }
 
 @media print{#threshold,#consult,#finish{display:none!important}}
+
+.threshold-brand strong,.result-bar .brand{
+  display:inline-flex;align-items:center;gap:8px;white-space:nowrap;
+  font:700 17px/1.25 var(--min);letter-spacing:.14em;color:#f4dfae
+}
+.brand-mark{flex:none;display:block;filter:drop-shadow(0 1px 2px #000a)}
+@media(max-width:350px){
+  .threshold-brand{padding-inline:12px}
+  .threshold-brand span{letter-spacing:.04em}
+}

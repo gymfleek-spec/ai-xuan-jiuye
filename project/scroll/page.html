@@ -9,13 +9,14 @@
 <meta name="waitlist-endpoint" content="@@WAITLIST_ENDPOINT@@">
 <meta name="events-endpoint" content="@@EVENTS_ENDPOINT@@">
 <meta http-equiv="Content-Security-Policy" content="@@POLICY@@">
+<link rel="icon" type="image/svg+xml" href="@@ICON@@">
 <meta name="description" content="夜雨九巷茶室，同玄與灰狐九爺飲杯茶、睇清你張紫微命盤。免費起盤試讀事業、愛情、家庭、財運與人生方向，唔使登入或付款。">
 <title>玄與九爺｜九巷茶室紫微斗數・睇清命盤方向</title>
 @@STYLE@@
 </head>
 <body>
 <section id="threshold" data-stage="threshold" data-embedded-subtitles="true" aria-label="玄與九爺九巷茶室封面">
-  <header class="threshold-brand"><strong>玄與九爺</strong><span>九巷茶室 · 紫微斗數</span></header>
+  <header class="threshold-brand"><strong>@@COVER_MARK@@玄與九爺</strong><span>九巷茶室 · 紫微斗數</span></header>
   <div class="threshold-controls">
     <button class="sound-toggle" id="sound-toggle" type="button" data-action="sound-toggle" aria-pressed="true" aria-label="封面為靜音畫面；入座過渡預設開聲，撳一下改為靜音">入座聲：開</button>
     <button class="skip-entry" id="skip-entry" type="button" data-action="skip-entry" aria-label="略過入場過渡，直接揀問題" inert>直接揀問題</button>
@@ -57,23 +58,25 @@
   <div class="consult-body" id="consult-body"><div id="story-content" tabindex="-1"></div><button class="leave" id="leave-desk" type="button"><span class="desk-leave-label">返門口</span><span class="topic-leave-label"><span aria-hidden="true">←</span> 返回茶室門口</span></button></div>
 </dialog>
 <main class="roll" id="top" hidden>
-<header class="result-bar"><a class="brand" href="#cover-title"><b aria-hidden="true">玄</b> 玄與九爺</a></header>
+<header class="result-bar"><a class="brand" href="#cover-title">@@RESULT_MARK@@玄與九爺</a></header>
 <section class="opening-hook" aria-labelledby="cover-title">
-  <p class="eyebrow jade-copy">香港維港・紫微深層命書</p>
-  <h1 id="cover-title" tabindex="-1">你嘅命格往後<br>將會點樣流轉？</h1>
-  <div class="comic-panel hero-panel"><img src="@@DESK@@" width="1080" height="1920" alt="玄手持黑金摺扇，灰狐九爺在維港窗前陪伴。" decoding="async"><div class="manga-bubble hook-bubble"><span>想唔想聽一個</span><strong>陪你睇清選擇</strong><span>嘅人生拆局？</span></div></div>
-  <div class="intro-copy"><p>同你一齊清清楚楚<br>睇返眼前嘅選擇</p><p><strong class="gold-copy">唔講客套話</strong>，<br>由盤上星曜，講到日常一幕。</p><small>由本命四化，望到2026–2028嘅三年節奏。<br>先陪你拆開今晚最想傾嗰件事。</small></div>
+  <div class="comic-panel hero-panel"><img src="@@RESULT_SEAT@@" width="941" height="1672" alt="雨夜茶室，玄收扇，九爺坐喺燈下。" decoding="async"></div>
+  <div class="night-title">
+    <p class="eyebrow">九巷茶室　·　紫微命書</p>
+    <h1 id="cover-title" tabindex="-1">你嘅命格往後<br>將會點樣流轉？</h1>
+    <a href="#empathy-headline">讀我嘅命書 <span aria-hidden="true">↓</span></a>
+  </div>
 </section>
 <section class="chapter-section" aria-label="大運與本命閱讀">
   <p class="muted center">而家，一件一件同你慢慢拆</p>
   <div class="knot-divider" aria-hidden="true">◇</div><h2 class="echo-chapter" data-text="大運">大運</h2>
   <p class="center editorial gold-copy">等等，</p><p class="center muted">攤開你張紫微十二宮命盤……</p>
-  <div class="comic-panel duo-panel"><img src="@@DESK@@" width="1080" height="1920" alt="玄與灰狐九爺坐在星圖、盆栽與枱燈前，玄保持開眼。" loading="lazy"><div class="manga-bubble name-bubble"><span class="js-user-name">你</span><span>……</span></div><div class="manga-bubble turn-bubble"><small id="turn-year">2026–2028</small><strong>你嘅人生軌跡</strong><span>邊一步，可以留力？</span></div></div>
+  <div class="comic-panel duo-panel"><img src="@@DESK@@" width="941" height="1672" alt="玄手中摺扇展開，銅色渾天儀浮喺九爺身旁。" loading="lazy"><div class="manga-bubble name-bubble"><span class="js-user-name">你</span><span>……</span></div><div class="manga-bubble turn-bubble"><small id="turn-year">2026–2028</small><strong>你嘅人生軌跡</strong><span>邊一步，可以留力？</span></div></div>
   <div class="inset"><div class="ornate-frame personal-card">
     <p class="badge" id="pattern-badge">@@ELEMENT@@ · 本命十二宮</p>
     <h2 id="empathy-headline">由一張盤，慢慢拆開五件事。</h2>
     <div class="prose" id="empathy-body"><p>由盤上星曜同宮位出發，慢慢對照日常。</p></div>
-    <div class="fox-quote"><div class="fox-avatar"><img src="@@DESK@@" width="1080" height="1920" alt="九爺" loading="lazy"></div><p><strong>九爺（輕輕挨近書枱）：</strong><span id="jiuye-quote">慢慢睇，唔使硬套。</span></p></div>
+    <div class="fox-quote"><div class="fox-avatar"><img src="@@SHARE_PORTRAIT@@" width="1024" height="1536" alt="九爺" loading="lazy"></div><p><strong>九爺（輕輕挨近書枱）：</strong><span id="jiuye-quote">慢慢睇，唔使硬套。</span></p></div>
     <div class="card-actions"><button class="pill" id="resonance" type="button" aria-pressed="false">呢句講中咗 ✦</button></div>
     <details id="basis"><summary>查看命盤依據</summary><div class="basis-copy" role="region" aria-label="命盤依據全文" tabindex="0"><p id="basis-detail"></p></div></details>
   </div></div>
@@ -81,8 +84,8 @@
     <p class="jy-keepsake-kicker">九爺留俾你嘅一張判詞</p>
     <h3 id="share-title">想記低今晚呢句說話？</h3>
     <div class="jy-card-stage" id="share-stage" hidden>
-      <canvas id="share-canvas" width="720" height="1280" role="img" hidden></canvas>
-      <img id="share-image" width="720" height="1280" alt="" hidden>
+      <canvas id="share-canvas" width="1080" height="1920" role="img" hidden></canvas>
+      <img id="share-image" width="1080" height="1920" alt="" hidden>
     </div>
     <p id="share-hint" class="jy-notice" hidden>長按上方圖片儲存至相簿</p>
     <p id="share-quote" class="jy-notice" hidden></p>
@@ -105,7 +108,7 @@
   </div></div>
 </section>
 <section class="chapter-section" aria-labelledby="love-title">
-  <div class="comic-panel fox-panel"><img src="@@DESK@@" width="1080" height="1920" alt="灰狐九爺佩綠玉墜，安靜望向讀者。" loading="lazy"><div class="manga-bubble date-bubble"><span>青玉鏡</span><span>慢慢想一想……</span></div><div class="manga-bubble bubble-dark fox-bubble"><small>九爺輕聲問</small><span>有冇一種相處，<br>令你唔使咁用力？</span></div></div>
+  <div class="comic-panel fox-panel"><img src="@@SHARE_PORTRAIT@@" width="1024" height="1536" alt="灰狐九爺佩綠玉墜，安靜望向讀者。" loading="lazy"><div class="manga-bubble date-bubble"><span>青玉鏡</span><span>慢慢想一想……</span></div><div class="manga-bubble bubble-dark fox-bubble"><small>九爺輕聲問</small><span>有冇一種相處，<br>令你唔使咁用力？</span></div></div>
   <header class="chapter-heading">
     <p class="center muted">唔使再一個人估到天光</p>
     <div class="knot-divider" aria-hidden="true">◇</div><h2 class="echo-chapter" id="love-title" data-text="愛情">愛情</h2>
@@ -131,9 +134,10 @@
   <p class="center muted">除此之外，仲有一大疊</p><h2 id="offer-title" class="center editorial gold-copy">由 <span class="js-user-name">你</span> 呢張盤，<br>逐章讀落去嘅命書</h2>
   <div class="parchment-scroll"><p class="eyebrow center">XUAN &amp; JIUYE</p><h3>玄與九爺・三年命書</h3><ul><li>十二宮本命星曜同本宮／對宮依據</li><li>事業、愛情、家庭、財運同未來方向</li><li>由盤上星曜，對照日常處境</li><li>九爺留畀你慢慢諗嘅一句說話</li><li>2026–2028逐季節奏與兩條行動路線</li></ul><p class="micro">先拆眼前嗰一題；另一半，留低逐步行。</p></div>
 </section>
+<div class="sticky-cta-wrap" id="purchase-wrap" hidden><button class="plaque-btn" id="purchase-cta" type="button" hidden aria-haspopup="dialog">解鎖 <span class="js-user-name">你</span> 嘅<span id="cta-book">完整命書</span>（<span id="cta-price">HK$148</span>）</button></div>
 <article class="inset" id="book" aria-labelledby="book-title">
   <div class="book-panel">
-    <img src="@@BOOK_ART@@" width="501" height="921" alt="玄手執黑金摺扇坐喺茶枱前，戴住玉墜嘅灰狐九爺喺右邊陪住佢。" decoding="async">
+    <img src="@@BOOK_ART@@" width="1080" height="1920" alt="玄手執黑金摺扇坐喺茶枱前，戴住玉墜嘅灰狐九爺喺右邊陪住佢。" decoding="async">
     <header class="book-opening">
       <p class="book-opening-quote editorial">呢份，留低嘅唔係定論，<br><strong class="gold-copy">而係一句可以帶返日常嘅說話。</strong></p>
       <p class="eyebrow" id="edition-label">命書引子</p><h2 id="book-title">命書：由四章引子開始</h2>
@@ -169,7 +173,7 @@
   </section>
 </div>
 
-<div class="sticky-cta-wrap" id="purchase-wrap" hidden><button class="plaque-btn" id="purchase-cta" type="button" hidden aria-haspopup="dialog">解鎖 <span class="js-user-name">你</span> 嘅<span id="cta-book">完整命書</span>（<span id="cta-price">HK$148</span>）</button></div>
+
 <dialog class="jy-early" id="purchase-dialog" aria-labelledby="purchase-title">
   <div class="jy-top"><p class="jy-plan" id="purchase-plan">全盤三年命書</p><strong class="jy-price" id="purchase-price">HK$148</strong></div>
   <h2 id="purchase-title" tabindex="-1">早鳥優先解鎖</h2>

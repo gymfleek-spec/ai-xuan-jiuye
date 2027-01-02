@@ -206,8 +206,9 @@ test('share art is chart-led for each topic, but text output is blind to birth d
   const engineBox={self:{}};
   runInNewContext(readFileSync(new URL('../vendor/iztro-v2.6.5.min.js',import.meta.url),'utf8'),engineBox);
   const engine=engineBox.self.iztro, book=makeBook(EXAMPLE,engine), alternate=makeBook({...EXAMPLE,time:'09:30'},engine);
-  const drawlog=[], qrMarks=[], ctx={
-    setTransform(a,b,c,d,e,f){assert.deepEqual([a,b,c,d,e,f],[2/3,0,0,2/3,0,0]);},
+  const drawlog=[], qrMarks=[], rings=[], ctx={
+    save(){},restore(){},translate(){},scale(){},rotate(){},arc(){},closePath(){},fill(){},ellipse(...args){rings.push(args);},
+    setTransform(a,b,c,d,e,f){assert.deepEqual([a,b,c,d,e,f],[1,0,0,1,0,0]);},
     createLinearGradient:()=>({addColorStop(){}}),fillRect(x,y,w,h){if(x>=750&&y>=1587)qrMarks.push([x,y,w,h]);},strokeRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},drawImage(){},
     measureText(s){return {width:s.length*55};},fillText(s){drawlog.push(s);}
   };
@@ -220,8 +221,9 @@ test('share art is chart-led for each topic, but text output is blind to birth d
     assert.notEqual(fields.pattern,shareFields(alternate.chapters.find(x=>x.key===c.key),alternate.element).pattern);
     quotes.add(fields.quote);
     for (const signature of ['', 'guest','阿澄','1995-08-15','19:30','qa@example.invalid','female','一九九五年八月','三月三日','八八 年 七 月 十六 日','捌捌 年 柒 月 拾陸 日']) {
-      drawlog.length=qrMarks.length=0;paintShareArtwork(canvas,{...fields,signature},{});
-      assert.deepEqual([canvas.width,canvas.height],[720,1280]);
+      drawlog.length=qrMarks.length=rings.length=0;paintShareArtwork(canvas,{...fields,signature},{});
+      assert.equal(rings.length,2);
+      assert.deepEqual([canvas.width,canvas.height],[1080,1920]);
       assert.equal(drawlog.includes('寫畀 夜茶客'),signature==='guest');
       assert.deepEqual(qrMarks[0],[750,1587,222,222]);assert.ok(qrMarks.length>300);
       assert.ok(drawlog.includes('xuan-jiuye-preview.pages.dev'));

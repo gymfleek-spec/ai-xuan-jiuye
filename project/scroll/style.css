@@ -134,3 +134,33 @@
   .book-opening{padding-block:5px 6px}
   .book-opening .eyebrow{margin-block:5px 2px;padding-top:4px}
 }
+
+/* 九巷雨夜 — same camera as the ritual, captions set below the subjects. */
+.roll{--jade:#a5caba;--gold:#d7b781;--gold-bright:#efd5a5;--muted:#bbb5aa;background:#0c1211;box-shadow:0 0 90px #0006}
+.roll .result-bar{position:absolute;inset:0 0 auto;background:linear-gradient(#04100fba,transparent);border:none;backdrop-filter:none;padding:18px 6%;letter-spacing:.16em}
+.roll .brand b{color:#ffe9cb;background:#873a29;border:1px solid #c68668;outline:1px solid #873a29}
+.roll .opening-hook{padding:0 0 42px;background:radial-gradient(ellipse at 50% 80%,#30271b66,transparent 55%)}
+.roll .comic-panel{margin:0;background:transparent;aspect-ratio:auto;height:auto}
+.roll .comic-panel::before,.roll .comic-panel::after,.roll .echo-chapter::before,.roll .echo-chapter::after{content:none}
+.roll .comic-panel>img{position:static;display:block;width:100%;height:auto;max-width:none;mask-image:linear-gradient(transparent,#000 14%,#000 61%,transparent 86%)}
+.roll .hero-panel>img{mask-image:linear-gradient(#000 51%,#0009 67%,transparent 86%)}
+.night-title{position:relative;margin-top:-51%;text-shadow:0 2px 12px #000}
+.night-title .eyebrow{display:flex;align-items:center;justify-content:center;gap:14px;font:500 12px/2 var(--min);letter-spacing:.21em;color:#e0c18d}
+.night-title .eyebrow:before,.night-title .eyebrow:after{content:"";width:10%;height:1px;background:linear-gradient(90deg,transparent,#cda970)}
+.night-title .eyebrow:after{transform:rotate(180deg)}
+#cover-title{font:500 clamp(28px,8.3vw,37px)/1.52 var(--min);color:#fff1d8;letter-spacing:.1em;margin:14px auto 24px}
+.night-title a{display:inline-flex;gap:1em;align-items:center;min-height:46px;font:16px var(--min);letter-spacing:.16em;color:#c2dfd1;border-bottom:1px solid #95baaa80;text-decoration:none}
+.roll .echo-chapter{font:500 44px/1.4 var(--min);letter-spacing:.25em;padding-left:.25em;color:#f1d7a6;text-shadow:none}
+.roll .manga-bubble{position:relative;inset:auto;height:auto;width:auto;margin:0 6%;padding:0;background:none;box-shadow:none;backdrop-filter:none;border-radius:0;color:#f5e8d1;font:500 19px/1.75 var(--min);overflow-wrap:anywhere}
+.roll .name-bubble{margin-top:-52%;display:block;font-size:16px;letter-spacing:.14em}
+.roll .manga-bubble strong,.roll .manga-bubble small{color:var(--gold);font:500 18px/1.8 var(--min)}
+.roll .manga-bubble small{font-size:14px;letter-spacing:.2em}
+.roll .fox-panel>img{width:100%;margin:0 0 -14%;mask-image:linear-gradient(transparent,#000 10%,#000 72%,transparent 95%)}
+.roll .date-bubble{font-size:14px;color:#b4d4c4;flex-direction:row;gap:1em;margin-bottom:8px}
+.roll .fox-avatar img{width:52px;left:-6px;top:-7px}
+.roll .ornate-frame,.roll .fate-card,.roll .jy-keepsake{background:linear-gradient(150deg,#172421,#101615 65%);border:1px solid #c29d604f;box-shadow:none;border-radius:3px}
+.roll .book-panel>img{--book-dissolve:linear-gradient(transparent,#000 11%,#000 57%,transparent 76%)}
+.roll .book-opening{margin-top:117%;background:none;border:none;box-shadow:none;text-shadow:0 2px 8px #000}
+.roll .sticky-cta-wrap{position:static;transform:none;padding:0 22px 32px;background:none;pointer-events:auto}
+.roll .plaque-btn{box-shadow:none;border:1px solid #b99c6c;background:#19332d;color:#f3dcb2;min-height:50px}
+@media(max-height:620px){#cover-title{font-size:25px;margin:6px auto}.night-title a{min-height:44px}}
